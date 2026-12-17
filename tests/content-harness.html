@@ -100,6 +100,15 @@
           c.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
           c.focus();
         },
+        /** Simula Enter no compositor: opcionalmente o envio (limpa o campo) sem adicionar linha. */
+        pressEnter(clear) {
+          const c = document.getElementById("composer");
+          c.focus();
+          c.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+          if (clear) {
+            c.innerHTML = "";
+          }
+        },
       };
     </script>
     <script>

@@ -41,6 +41,7 @@
     nextRepairAt: 0,
     repairing: false,
     awaitingSend: false,
+    sendIntentAt: 0,
     parked: false,
   };
 
@@ -486,25 +487,42 @@
     if (!target || target.nodeType !== 1) return;
     if (target.closest(MODAL_TAG)) return;
     if (target.closest("#main")) {
-      // Clique dentro da conversa (ex.: no compositor): se estava estacionada, reativa.
       const editor = getEditor();
+      // Clique dentro da conversa (ex.: no compositor): se estava estacionada, reativa.
       if (view.parked && editor && (editor === target || editor.contains(target) || target.closest("footer"))) {
         unparkSignature();
+      }
+      // Clique em botões do rodapé (enviar, emoji, anexo...): possivel envio.
+      if (target.closest("footer") && editor && !editor.contains(target)) {
+        markSendIntent("send-click");
       }
       return;
     }
     parkSignatureForLeave();
   }
 
+  function markSendIntent(source) {
+    view.sendIntentAt = Date.now();
+    const editor = getEditor();
+    logDebug(source, { text: editor ? editorText(editor).slice(0, 80) : "" });
+  }
+
+  function onKeyDown(e) {
+    if (view.parked) {
+      setTimeout(onFocusIn, 0);
+    }
+    // Enter sem Shift no compositor = envio no WhatsApp Web.
+    if (e && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      const editor = getEditor();
+      const t = e.target;
+      if (editor && t && (t === editor || editor.contains(t))) markSendIntent("send-key");
+    }
+  }
+
   function onFocusIn() {
     if (!view.parked) return;
     const editor = getEditor();
     if (editor && isComposerFocused(editor)) unparkSignature();
-  }
-
-  function onKeyDown() {
-    if (!view.parked) return;
-    setTimeout(onFocusIn, 0);
   }
 
   /* ------------------------------------------------------------------ */
@@ -728,6 +746,7 @@
     view.nextRepairAt = 0;
     view.repairing = false;
     view.awaitingSend = false;
+    view.sendIntentAt = 0;
     view.parked = false;
     view.sentSig = chatKey ? getMessageSignature() : "0";
   }
@@ -818,6 +837,8 @@
             if (view.awaitingSend) {
               view.awaitingSend = false;
               view.msgChangedAt = 0;
+              view.sendIntentAt = 0;
+              logDebug("reinserted-after-send", { text: text.slice(0, 80) });
             }
           }
         }
@@ -841,18 +862,26 @@
           view.userCleared = false;
         } else {
           // Pode ser o envio (compositor limpo) ou o usuário apagando a assinatura.
-          // Confirma depois de um tempo: se chegou mensagem nova nesse meio-tempo,
-          // foi envio e a assinatura volta; senão, foi o usuário e não insistimos.
+          // Confirma depois de um tempo: se houve envio (Enter/clique no enviar ou
+          // mensagem nova na lista) a assinatura volta; senão, foi o usuário e
+          // não insistimos.
           if (!view.emptySince) {
             view.emptySince = Date.now();
+            logDebug("composer-empty", {
+              sinceMsg: view.msgChangedAt ? Date.now() - view.msgChangedAt : -1,
+              sinceSend: view.sendIntentAt ? Date.now() - view.sendIntentAt : -1,
+            });
             setTimeout(() => scheduleEvaluate(0), 800);
             return;
           }
           if (Date.now() - view.emptySince < 600) return;
           const recentMessage = view.msgChangedAt && Date.now() - view.msgChangedAt < 6000;
+          const recentSendIntent = view.sendIntentAt && Date.now() - view.sendIntentAt < 8000;
+          const wasSend = !!(recentMessage || recentSendIntent);
+          logDebug("empty-confirm", { recentMessage: !!recentMessage, recentSendIntent: !!recentSendIntent, wasSend });
           view.prefilled = false;
           view.emptySince = 0;
-          if (!recentMessage) {
+          if (!wasSend) {
             view.userCleared = true;
             return;
           }
