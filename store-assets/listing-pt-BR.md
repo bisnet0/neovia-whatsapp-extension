@@ -1,10 +1,10 @@
-# Ficha da Chrome Web Store — Neovia WA (v1.3.2)
+# Ficha da Chrome Web Store — Neovia WA (v1.4.0)
 
 Copie e cole os textos abaixo no Developer Dashboard da Chrome Web Store.
 
 ## Arquivo para upload
 
-`dist/neovia-whatsapp-extension-webstore-v1.3.2.zip`
+`dist/neovia-whatsapp-extension-webstore-v1.4.0.zip`
 
 Esse pacote é igual ao da extensão, mas **sem `update_url` e sem `key`** no manifesto (exigência da loja:
 a loja gerencia ID e atualizações; o aviso de atualização via GitHub Pages fica desligado automaticamente
@@ -47,6 +47,9 @@ Flag "Nome em toda mensagem"
 • Se o colaborador sair da conversa sem digitar nada, a assinatura é apagada antes da troca de
   conversa: não fica rascunho. Ao clicar de volta no campo de mensagem, ela reaparece.
 • Não sobrescreve rascunhos: se já existe texto digitado, a extensão não mexe.
+• Flag opcional "Proteger o nome contra exclusão": impede apagar a assinatura do campo — Backspace/
+  Delete sobre o nome e seleções parciais são bloqueados; ao selecionar tudo e apagar, o texto
+  digitado é apagado e a assinatura volta em seguida. O texto depois da assinatura continua livre.
 
 Como usar
 1. Instale a extensão e fixe o ícone na barra do Chrome.
@@ -100,7 +103,7 @@ salvo localmente no navegador.
 
 ## Enviar para revisão
 
-1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v1.3.2.zip`.
+1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v1.4.0.zip`.
 2. Clique em **Submit for review**.
 3. O status fica **Pending review**; a primeira revisão costuma levar de algumas horas a alguns dias
    (pode chegar a 1–2 semanas). Atualizações seguintes normalmente são mais rápidas.

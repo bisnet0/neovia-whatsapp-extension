@@ -5,7 +5,7 @@
 (function () {
   const NS = (globalThis.NeoViaWA = globalThis.NeoViaWA || {});
 
-  NS.VERSION = "1.3.2";
+  NS.VERSION = "1.4.0";
 
   /** Servidor de atualização (GitHub Pages, grátis) — mesmo endereço do update_url do manifesto. */
   NS.UPDATE = {
@@ -48,10 +48,16 @@
       description:
         "Toda mensagem começa com o seu nome em negrito e uma quebra de linha — ao abrir a conversa e de novo depois de cada envio.",
     },
+    {
+      id: "protect",
+      label: "Proteger o nome contra exclusão",
+      description:
+        "Impede apagar a assinatura do campo de mensagem: mesmo com tudo selecionado ou Backspace sobre o nome, ele continua lá.",
+    },
   ];
 
   NS.DEFAULTS = {
-    flags: { signature: false },
+    flags: { signature: false, protect: false },
     name: "",
   };
 

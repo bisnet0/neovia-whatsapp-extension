@@ -7,6 +7,7 @@ Extensão do Chrome (Manifest V3) do time NEOVIA para o WhatsApp Web. Ela expõe
 | Flag | O que faz |
 | --- | --- |
 | **Nome em toda mensagem** | Toda mensagem começa com `*Seu nome*` em negrito + quebra de linha, com o cursor já na linha da mensagem: <br>`*João*`<br>`oi tudo bem contigo` |
+| **Proteger o nome contra exclusão** | Impede apagar a assinatura do campo de mensagem. Backspace/Delete dentro ou colado no nome, seleção parcial do nome e Ctrl+X são bloqueados; **selecionar tudo + apagar** apaga o texto do usuário e a assinatura volta em seguida. |
 
 ### Como a flag de assinatura funciona
 
@@ -16,6 +17,17 @@ Extensão do Chrome (Manifest V3) do time NEOVIA para o WhatsApp Web. Ela expõe
 4. **Sempre que o compositor fica vazio** — ao abrir qualquer conversa (nova ou com histórico) e logo após enviar uma mensagem — a assinatura `*Nome*` + quebra de linha entra automaticamente, para a próxima mensagem.
 5. Não sobrescreve rascunho existente. Se o colaborador apagar a assinatura manualmente (sem enviar), ela não é re-inserida; volta na próxima mensagem enviada/recebida ou ao trocar de conversa. "Agora não" no modal vale só para aquela conversa.
 6. **Sair da conversa sem digitar nada apaga a assinatura** antes da troca (ela não vira rascunho). Se o colaborador clicar de volta no campo de mensagem, ela reaparece; se houver texto digitado, o rascunho dele é preservado.
+7. Se o colaborador apagar tudo manualmente e enviar uma mensagem sem a assinatura, a mensagem seguinte já volta com `*Nome*` + quebra (a flag de proteção evita esse caminho: com ela ligada a assinatura é restaurada assim que o campo é esvaziado).
+
+### Flag "Proteger o nome contra exclusão"
+
+Atua por um listener de `beforeinput` em fase de captura (antes do Lexical) só quando `signature` e `protect` estão ligadas e o nome está salvo:
+
+- Backspace/Delete cujo alvo é um caractere da assinatura ou a quebra de linha logo após ela → bloqueado (`preventDefault` + `stopImmediatePropagation`).
+- Seleção que cobre parte da assinatura (ou assinatura + parte do texto) → exclusão/cola bloqueada.
+- Seleção que cobre tudo (Ctrl+A + Backspace/Delete) → a exclusão é permitida (o texto do usuário some) e a assinatura é reinserida em seguida.
+- Texto do usuário depois da assinatura continua livre para editar/apagar.
+- Operações internas da extensão (`clearComposer` em reparo/park) passam por `protectBypass` para não serem bloqueadas.
 
 ## Instalação (modo desenvolvedor)
 
@@ -114,4 +126,5 @@ O harness cobre: modal de primeiro uso (em conversa nova ou com histórico), san
 - A inserção é idempotente e acontece em dois tempos: primeiro `execCommand("insertText")` só com `*Nome*`; depois, se faltar quebra, um **Shift+Enter sintético** (`keydown` com `shiftKey: true`, o atalho nativo de nova linha do WhatsApp) e, em último caso, `insertLineBreak`. **Nunca** usamos `\n` dentro do `insertText` nem `insertHTML "<br>"` — no Lexical do WhatsApp os dois acabavam comendo o `*` final da assinatura e sem quebrar a linha. Cada passo é verificado depois que o DOM assenta (~450 ms), nunca na mesma tick.
 - Autocorreção: se o compositor ficar só com assinaturas repetidas (`*Nome**Nome*`) ou quebrada (`*Nome`), o content script apaga e reinsere uma única. Se houver qualquer texto do usuário junto, não toca.
 - Rascunho: ao receber `pointerdown` fora de `#main` (lista de conversas, configurações etc.) com o compositor contendo só a assinatura, ela é apagada e "estacionada" até o foco/clique voltar ao compositor. Se houver mensagem digitada, nada é apagado.
+- Proteção do nome: ver a seção da flag acima; o `beforeinput` em captura intercepta exclusão/cola antes do Lexical, e seleção total é permitida com restauração automática da assinatura.
 - Diagnóstico: o popup tem o link **Diagnóstico** no rodapé, que copia um JSON com a versão, o user-agent e o log das últimas operações de inserção/reparo (`chrome.storage.local["neovia.debug"]`).

@@ -43,6 +43,7 @@
     awaitingSend: false,
     sendIntentAt: 0,
     parked: false,
+    restoreAfterDelete: false,
   };
 
   let evalTimer = 0;
@@ -410,16 +411,21 @@
   }
 
   function clearComposer(editor) {
+    protectBypass++;
     try {
-      editor.focus({ preventScroll: true });
-    } catch (_) {}
-    const sel = window.getSelection();
-    if (!sel) return false;
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    try { return document.execCommand("delete"); } catch (_) { return false; }
+      try {
+        editor.focus({ preventScroll: true });
+      } catch (_) {}
+      const sel = window.getSelection();
+      if (!sel) return false;
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      try { return document.execCommand("delete"); } catch (_) { return false; }
+    } finally {
+      protectBypass--;
+    }
   }
 
   /**
@@ -523,6 +529,90 @@
     if (!view.parked) return;
     const editor = getEditor();
     if (editor && isComposerFocused(editor)) unparkSignature();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Flag "Proteger o nome contra exclusão"                              */
+  /* ------------------------------------------------------------------ */
+
+  let protectBypass = 0;
+
+  function protectionActive() {
+    return !!(state.flags.signature && state.flags.protect && state.name);
+  }
+
+  function textOffsetInEditor(editor, container, offset) {
+    try {
+      const r = document.createRange();
+      r.selectNodeContents(editor);
+      r.setEnd(container, offset);
+      return norm(r.toString()).length;
+    } catch (_) {
+      return -1;
+    }
+  }
+
+  function blockInput(e, inputType) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    logDebug("protect-block", { inputType });
+  }
+
+  /**
+   * Intercepta antes do Lexical qualquer exclusão que atingiria a assinatura.
+   * - Backspace/Delete dentro ou colado no nome (e na quebra de linha): bloqueia.
+   * - Seleção que parcialmente cobre a assinatura: bloqueia.
+   * - Seleção que cobre tudo (selecionar tudo + apagar): deixa apagar; a
+   *   assinatura é reinserida logo em seguida.
+   */
+  function onBeforeInput(e) {
+    if (protectBypass > 0 || !protectionActive()) return;
+    const inputType = String(e.inputType || "");
+    const isDelete = inputType.indexOf("delete") === 0;
+    const isInsert = inputType.indexOf("insert") === 0;
+    if (!isDelete && !isInsert) return;
+
+    const editor = getEditor();
+    if (!editor) return;
+    const target = e.target;
+    if (!target || !(target === editor || editor.contains(target))) return;
+
+    const first = `*${state.name}*`;
+    const text = norm(editor.textContent || editor.innerText || "");
+    const sigIndex = text.indexOf(first);
+    if (sigIndex === -1) return;
+
+    let protectedEnd = sigIndex + first.length;
+    if (text[protectedEnd] === "\n" || text[protectedEnd] === "\r") protectedEnd += 1;
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!editor.contains(range.startContainer) && range.startContainer !== editor) return;
+    const startOff = textOffsetInEditor(editor, range.startContainer, range.startOffset);
+    if (startOff < 0) return;
+
+    if (range.collapsed) {
+      if (!isDelete) return;
+      const backward = inputType.toLowerCase().indexOf("backward") !== -1 || inputType === "deleteContent";
+      const targetOff = backward ? startOff - 1 : startOff;
+      if (targetOff >= sigIndex && targetOff < protectedEnd) blockInput(e, inputType);
+      return;
+    }
+
+    const selText = norm(range.toString());
+    const endOff = startOff + selText.length;
+    const intersects = startOff < protectedEnd && endOff > sigIndex;
+    if (!intersects) return;
+
+    const coversAll = startOff <= sigIndex && endOff >= text.replace(/\s+$/, "").length;
+    if (isDelete && coversAll) {
+      view.restoreAfterDelete = true;
+      logDebug("protect-allow-all", { inputType });
+      scheduleEvaluate(80);
+      return;
+    }
+    blockInput(e, inputType);
   }
 
   /* ------------------------------------------------------------------ */
@@ -748,6 +838,7 @@
     view.awaitingSend = false;
     view.sendIntentAt = 0;
     view.parked = false;
+    view.restoreAfterDelete = false;
     view.sentSig = chatKey ? getMessageSignature() : "0";
   }
 
@@ -804,6 +895,30 @@
       view.msgChangedAt = Date.now();
       view.userCleared = false;
       view.emptySince = 0;
+    }
+
+    // Envio recente com o compositor vazio libera nova assinatura mesmo que o
+    // usuário tenha apagado a anterior manualmente (userCleared).
+    if (view.userCleared && text === "" && view.sendIntentAt && Date.now() - view.sendIntentAt < 8000) {
+      view.userCleared = false;
+      view.awaitingSend = true;
+      view.prefilled = false;
+      view.emptySince = 0;
+      logDebug("send-after-manual-delete", {});
+    }
+
+    // Selecionar tudo + apagar com a proteção ligada: o texto foi apagado,
+    // então a assinatura volta imediatamente.
+    if (view.restoreAfterDelete && text === "") {
+      view.restoreAfterDelete = false;
+      view.prefilled = false;
+      view.userCleared = false;
+      view.emptySince = 0;
+      view.repairing = false;
+      view.insertStep = 0;
+      view.nextAttemptAt = 0;
+      view.breakAttempts = 0;
+      logDebug("restore-after-delete", {});
     }
 
     // 0) Assinatura "estacionada" para não virar rascunho ao sair da conversa:
@@ -934,6 +1049,7 @@
     document.addEventListener("focusin", onFocusIn, true);
     document.addEventListener("focus", onFocusIn, true);
     document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("beforeinput", onBeforeInput, true);
 
     if (chrome && chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener(onStorageChanged);

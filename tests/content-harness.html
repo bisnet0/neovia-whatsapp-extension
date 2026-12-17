@@ -109,6 +109,49 @@
             c.innerHTML = "";
           }
         },
+        _textPos(n) {
+          const c = document.getElementById("composer");
+          const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+          let node;
+          let rem = n;
+          while ((node = walker.nextNode())) {
+            if (rem <= node.nodeValue.length) return { node, offset: rem };
+            rem -= node.nodeValue.length;
+          }
+          return { node: c, offset: c.childNodes.length };
+        },
+        caretAt(n) {
+          const c = document.getElementById("composer");
+          c.focus();
+          const p = this._textPos(n);
+          const r = document.createRange();
+          r.setStart(p.node, p.offset);
+          r.collapse(true);
+          const s = getSelection();
+          s.removeAllRanges();
+          s.addRange(r);
+        },
+        selectRange(a, b) {
+          const c = document.getElementById("composer");
+          c.focus();
+          const pa = this._textPos(a);
+          const pb = this._textPos(b);
+          const r = document.createRange();
+          r.setStart(pa.node, pa.offset);
+          r.setEnd(pb.node, pb.offset);
+          const s = getSelection();
+          s.removeAllRanges();
+          s.addRange(r);
+        },
+        selectAllComposer() {
+          const c = document.getElementById("composer");
+          c.focus();
+          const r = document.createRange();
+          r.selectNodeContents(c);
+          const s = getSelection();
+          s.removeAllRanges();
+          s.addRange(r);
+        },
       };
     </script>
     <script>
