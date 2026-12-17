@@ -222,6 +222,32 @@
           }
           c.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: e.key === "Backspace" ? "deleteContentBackward" : "deleteContentForward" }));
         });
+
+        // Emula rootElement.__lexicalEditor (o que a extensão usa para limpar o
+        // estado do editor de forma confiável no WhatsApp).
+        c.__lexicalEditor = {
+          getEditorState() {
+            return {
+              toJSON: () => ({
+                root: {
+                  children: [{ type: "paragraph", version: 1 }],
+                  direction: null,
+                  format: "",
+                  indent: 0,
+                  type: "root",
+                  version: 1,
+                },
+              }),
+            };
+          },
+          parseEditorState(json) {
+            return { json };
+          },
+          setEditorState(st) {
+            c.innerHTML = "";
+            c.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          },
+        };
       }
     </script>
     <script src="/src/content.js"></script>

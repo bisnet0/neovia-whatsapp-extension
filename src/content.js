@@ -410,9 +410,38 @@
     return isBrokenSignature(text, state.name);
   }
 
+  function clearViaLexical(editor) {
+    try {
+      // O Lexical expõe o editor no elemento raiz (rootElement.__lexicalEditor).
+      let lex = editor.__lexicalEditor || null;
+      if (!lex && editor.parentElement) lex = editor.parentElement.__lexicalEditor || null;
+      if (!lex || typeof lex.parseEditorState !== "function" || typeof lex.setEditorState !== "function") return false;
+      let json = JSON.stringify({
+        root: { children: [], direction: null, format: "", indent: 0, type: "root", version: 1 },
+      });
+      try {
+        const cur = typeof lex.getEditorState === "function" ? lex.getEditorState() : null;
+        if (cur && typeof cur.toJSON === "function") {
+          const data = cur.toJSON();
+          if (data && data.root && Array.isArray(data.root.children)) {
+            data.root.children = [];
+            json = JSON.stringify(data);
+          }
+        }
+      } catch (_) {}
+      lex.setEditorState(lex.parseEditorState(json));
+      logDebug("clear-lexical", { text: editorText(editor).slice(0, 60) });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function clearComposer(editor) {
     protectBypass++;
     try {
+      // Caminho confiável no WhatsApp (Lexical): zera o estado do editor.
+      if (clearViaLexical(editor)) return true;
       try {
         editor.focus({ preventScroll: true });
       } catch (_) {}
@@ -544,6 +573,22 @@
     if (!view.parked) return;
     const editor = getEditor();
     if (editor && isComposerFocused(editor)) unparkSignature();
+  }
+
+  /** Se o compositor perdeu o foco para fora da conversa com só a assinatura, estaciona. */
+  function onFocusOut(e) {
+    const editor = getEditor();
+    if (!editor) return;
+    const t = e.target;
+    if (!(t === editor || (t && editor.contains(t)))) return;
+    setTimeout(() => {
+      if (view.parked) return;
+      const ed = getEditor();
+      if (!ed || isComposerFocused(ed)) return;
+      const ae = document.activeElement;
+      if (ae && ae.closest && ae.closest("#main")) return;
+      parkSignatureForLeave();
+    }, 0);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1096,6 +1141,7 @@
     // Sair da conversa sem digitar nada não deve virar rascunho.
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
     document.addEventListener("focus", onFocusIn, true);
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("beforeinput", onBeforeInput, true);
