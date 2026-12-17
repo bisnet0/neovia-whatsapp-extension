@@ -1,8 +1,8 @@
 {
-  "version": "1.4.0",
-  "publishedAt": "2026-12-17T13:21:55Z",
-  "notes": "nova flag: Proteger o nome contra exclusao; corrige assinatura apos apagar tudo e enviar",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.4.0.zip",
+  "version": "1.4.1",
+  "publishedAt": "2026-12-17T13:23:42Z",
+  "notes": "corrige estado visual dos interruptores das flags no popup",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.4.1.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

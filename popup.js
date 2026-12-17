@@ -3,6 +3,7 @@
   const NS = globalThis.NeoViaWA;
   const state = { flags: NS.normalizeFlags(null), name: "" };
   const refs = {};
+  const toggles = {};
 
   const els = {
     flags: document.getElementById("flags"),
@@ -129,6 +130,7 @@
       els.flags.appendChild(card);
 
       const toggle = card.querySelector("input[type=checkbox]");
+      toggles[flag.id] = toggle;
       toggle.addEventListener("change", () => {
         state.flags[flag.id] = toggle.checked;
         apply();
@@ -173,8 +175,8 @@
       if (on) active++;
       const card = els.flags.querySelector(`[data-flag="${flag.id}"]`);
       if (card) card.classList.toggle("is-on", on);
+      if (toggles[flag.id]) toggles[flag.id].checked = on;
     }
-    if (refs.toggle) refs.toggle.checked = state.flags.signature === true;
     if (refs.nameInput && document.activeElement !== refs.nameInput) {
       refs.nameInput.value = state.name;
     }

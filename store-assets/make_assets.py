@@ -118,10 +118,10 @@ def screenshot_one():
         y += 52
 
     pop = Image.open(os.path.join(HERE, "raw-popup.png")).convert("RGBA")
-    target_w = 430
+    target_w = 372
     pop = pop.resize((target_w, round(pop.height * target_w / pop.width)), Image.LANCZOS)
     pop = ImageOps_expand(pop, 1, BORDER + (255,))
-    paste_with_shadow(img, pop, (W - target_w - 84, 96), radius=22)
+    paste_with_shadow(img, pop, (W - target_w - 96, 86), radius=22)
 
     img.convert("RGB").save(os.path.join(HERE, "screenshot-1-1280x800.png"), "PNG")
 
