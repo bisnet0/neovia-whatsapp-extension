@@ -15,6 +15,7 @@ Extensão do Chrome (Manifest V3) do time NEOVIA para o WhatsApp Web. Ela expõe
 3. O nome fica salvo em `localStorage` (`neovia:collaboratorName`) e espelhado em `chrome.storage.local` para o popup.
 4. **Sempre que o compositor fica vazio** — ao abrir qualquer conversa (nova ou com histórico) e logo após enviar uma mensagem — a assinatura `*Nome*` + quebra de linha entra automaticamente, para a próxima mensagem.
 5. Não sobrescreve rascunho existente. Se o colaborador apagar a assinatura manualmente (sem enviar), ela não é re-inserida; volta na próxima mensagem enviada/recebida ou ao trocar de conversa. "Agora não" no modal vale só para aquela conversa.
+6. **Sair da conversa sem digitar nada apaga a assinatura** antes da troca (ela não vira rascunho). Se o colaborador clicar de volta no campo de mensagem, ela reaparece; se houver texto digitado, o rascunho dele é preservado.
 
 ## Instalação (modo desenvolvedor)
 
@@ -104,11 +105,13 @@ node tests/server.mjs
 # content script em DOM simulado: http://127.0.0.1:8787/tests/content-harness.html
 ```
 
-O harness cobre: modal de primeiro uso (em conversa nova ou com histórico), sanitização do nome, inserção com quebra de linha, preenchimento em conversa com histórico, re-preenchimento após envio nas duas ordens de DOM (compositor limpo antes/depois da linha da mensagem), apagar a assinatura manualmente, recebimento de mensagem, rascunho existente, troca de conversa, "Agora não", flag desligada.
+O harness cobre: modal de primeiro uso (em conversa nova ou com histórico), sanitização do nome, inserção com quebra de linha (modo síncrono e modo "Lexical" com `execCommand` de commit atrasado), preenchimento em conversa com histórico, re-preenchimento após envio nas duas ordens de DOM (compositor limpo antes/depois da linha da mensagem), reparo de duplicatas (`*Nome**Nome*`) e de assinatura quebrada (`*Nome` sem `*` final), apagar a assinatura manualmente, sair da conversa sem digitar (apaga e não vira rascunho), voltar ao compositor (reaparece), rascunho do usuário preservado ao clicar fora, recebimento de mensagem, troca de conversa, "Agora não", flag desligada.
 
 ## Observações
 
 - Seletores usados no WhatsApp Web: `#main`, `#main header span[title]` (contato), `#main footer div[contenteditable="true"]` (compositor Lexical) e `[data-id*="@"]` (mensagens reais). Se o WhatsApp mudar o DOM, ajuste `getEditor`, `getChatKey` e `messageRows` em `src/content.js`.
 - Detecção de envio: `getMessageSignature()` (quantidade + último `data-id`) muda quando uma mensagem entra ou sai; combinada com o compositor esvaziando, é o que libera a assinatura da próxima mensagem.
-- A inserção é idempotente: se o nome já está no compositor, nunca insere de novo — no máximo completa a quebra de linha ou corrige uma duplicata (`*Nome**Nome*` → `*Nome*` + quebra, somente quando o campo tem só assinaturas). Fallbacks destrutivos (select-all/delete) nunca rodam com conteúdo presente; o evento `paste` sintético só é usado com o compositor comprovadamente vazio.
-- A flag só atua quando o compositor está vazio — nunca sobrescreve rascunho.
+- A inserção é idempotente e acontece em dois tempos: primeiro `execCommand("insertText")` só com `*Nome*`; depois, se faltar quebra, um **Shift+Enter sintético** (`keydown` com `shiftKey: true`, o atalho nativo de nova linha do WhatsApp) e, em último caso, `insertLineBreak`. **Nunca** usamos `\n` dentro do `insertText` nem `insertHTML "<br>"` — no Lexical do WhatsApp os dois acabavam comendo o `*` final da assinatura e sem quebrar a linha. Cada passo é verificado depois que o DOM assenta (~450 ms), nunca na mesma tick.
+- Autocorreção: se o compositor ficar só com assinaturas repetidas (`*Nome**Nome*`) ou quebrada (`*Nome`), o content script apaga e reinsere uma única. Se houver qualquer texto do usuário junto, não toca.
+- Rascunho: ao receber `pointerdown` fora de `#main` (lista de conversas, configurações etc.) com o compositor contendo só a assinatura, ela é apagada e "estacionada" até o foco/clique voltar ao compositor. Se houver mensagem digitada, nada é apagado.
+- Diagnóstico: o popup tem o link **Diagnóstico** no rodapé, que copia um JSON com a versão, o user-agent e o log das últimas operações de inserção/reparo (`chrome.storage.local["neovia.debug"]`).

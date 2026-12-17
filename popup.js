@@ -254,6 +254,32 @@
     } catch (_) {}
   }
 
+  /* --------------------------- diagnóstico --------------------------- */
+
+  const diagBtn = document.getElementById("diag-btn");
+  if (diagBtn) {
+    diagBtn.addEventListener("click", async () => {
+      const original = diagBtn.textContent;
+      try {
+        const stored = await storageGet(["neovia.debug", NS.UPDATE.storageKey]);
+        const payload = {
+          version: NS.VERSION,
+          when: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          update: (stored && stored[NS.UPDATE.storageKey]) || null,
+          log: (stored && stored["neovia.debug"]) || [],
+        };
+        await navigator.clipboard.writeText(JSON.stringify(payload, null, 1));
+        diagBtn.textContent = "Copiado";
+      } catch (_) {
+        diagBtn.textContent = "Falhou";
+      }
+      setTimeout(() => {
+        diagBtn.textContent = original;
+      }, 1500);
+    });
+  }
+
   /* ------------------------------- boot ------------------------------ */
 
   buildFlags();

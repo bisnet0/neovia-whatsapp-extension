@@ -41,6 +41,7 @@
     nextRepairAt: 0,
     repairing: false,
     awaitingSend: false,
+    parked: false,
   };
 
   let evalTimer = 0;
@@ -215,31 +216,68 @@
     if (start.startsWith(firstLine) && /^[\r\n]/.test(start.slice(firstLine.length))) return true;
     const lines = inner.replace(/\n+$/, "").split("\n");
     if (lines.length >= 2 && lines[0].trim().startsWith(firstLine)) return true;
-    if (editor.querySelectorAll("p, div").length >= 2) return true;
+    // Blocos "folha" (linhas de verdade, sem wrappers) — 2+ linhas.
+    const blocks = Array.from(editor.querySelectorAll("p, div")).filter((el) => !el.querySelector("p, div"));
+    if (blocks.length >= 2) return true;
     if (editor.querySelectorAll("br").length > 0 && editorText(editor).trim() !== "") return true;
     return false;
   }
 
-  function placeCaretAtStart(editor) {
-    editor.focus();
+  function placeCaret(editor, atEnd) {
+    try {
+      editor.focus({ preventScroll: true });
+    } catch (_) {
+      try { editor.focus(); } catch (_) {}
+    }
     const sel = window.getSelection();
     if (!sel) return;
     const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(true);
+    // Prefere o primeiro/último nó de texto: o Lexical mapeia melhor que um
+    // range no elemento raiz.
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let firstText = null;
+    let lastText = null;
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!firstText) firstText = node;
+      lastText = node;
+    }
+    if (firstText && lastText) {
+      if (atEnd) range.setStart(lastText, lastText.nodeValue.length);
+      else range.setStart(firstText, 0);
+      range.collapse(true);
+    } else {
+      range.selectNodeContents(editor);
+      range.collapse(!atEnd);
+    }
     sel.removeAllRanges();
     sel.addRange(range);
   }
 
+  function placeCaretAtStart(editor) {
+    placeCaret(editor, false);
+  }
+
   function placeCaretAtEnd(editor) {
-    editor.focus();
-    const sel = window.getSelection();
-    if (!sel) return;
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
+    placeCaret(editor, true);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Diagnóstico (ring buffer copiável pelo popup)                       */
+  /* ------------------------------------------------------------------ */
+
+  const debugLog = [];
+  function logDebug(ev, extra) {
+    try {
+      debugLog.push(Object.assign({ t: new Date().toISOString(), ev, v: NS.VERSION }, extra || {}));
+      if (debugLog.length > 40) debugLog.shift();
+      clearTimeout(logDebug._t);
+      logDebug._t = setTimeout(() => {
+        try {
+          chrome.storage.local.set({ "neovia.debug": debugLog.slice() });
+        } catch (_) {}
+      }, 150);
+    } catch (_) {}
   }
 
   /* ------------------------------------------------------------------ */
@@ -247,7 +285,6 @@
   /* ------------------------------------------------------------------ */
 
   const INSERT_RETRY_MS = 450;
-  const INSERT_MAX_STEPS = 3;
 
   /**
    * Executa UM passo de inserção e agenda a verificação para depois que o DOM
@@ -265,15 +302,15 @@
 
     const step = view.insertStep;
     if (step === 0) {
+      // Só o nome, sem "\n": no Lexical do WhatsApp o newline dentro do insertText
+      // vira um caractere solto no TextNode e não uma quebra de linha de verdade.
       view.insertStep = 1;
       placeCaretAtStart(editor);
-      try { document.execCommand("insertText", false, sig); } catch (_) {}
-    } else if (step === 1) {
-      view.insertStep = 2;
-      placeCaretAtStart(editor);
       try { document.execCommand("insertText", false, first); } catch (_) {}
-    } else if (step === 2) {
-      view.insertStep = 3;
+      logDebug("insert-text", { text: editorText(editor).slice(0, 120) });
+    } else if (step === 1) {
+      // Fallback: colar o texto com quebra (o paste do Lexical cria LineBreakNode).
+      view.insertStep = 2;
       if (norm(editor.textContent).trim() === "") {
         try {
           const dt = new DataTransfer();
@@ -283,6 +320,7 @@
           );
         } catch (_) {}
       }
+      logDebug("paste", { text: editorText(editor).slice(0, 120) });
     } else {
       // Esgotou os passos: só volta a tentar depois de um tempo (DOM pode ter mudado).
       view.insertStep = 0;
@@ -301,7 +339,31 @@
     }, INSERT_RETRY_MS);
   }
 
-  /** Completa a quebra de linha: no máximo 2 tentativas, uma por vez. */
+  /** Shift+Enter sintético: é o atalho nativo de quebra de linha do WhatsApp Web. */
+  function pressShiftEnter(editor) {
+    placeCaretAtEnd(editor);
+    let ev;
+    try {
+      ev = new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        keyCode: 13,
+        which: 13,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+    } catch (_) {
+      ev = new Event("keydown", { bubbles: true, cancelable: true });
+    }
+    editor.dispatchEvent(ev);
+  }
+
+  /**
+   * Completa a quebra de linha: no máximo 2 tentativas, uma por vez.
+   * Nunca usa insertHTML "<br>" (no Lexical ele substitui a seleção e já comeu
+   * o "*" final da assinatura).
+   */
   function ensureBreakStep(editor, first) {
     if (view.breakAttempts >= 2) return;
     if (Date.now() < view.nextBreakAt) {
@@ -311,18 +373,58 @@
     const attempt = view.breakAttempts;
     view.breakAttempts++;
     view.nextBreakAt = Date.now() + INSERT_RETRY_MS;
-    placeCaretAtEnd(editor);
-    try {
-      if (attempt === 0) document.execCommand("insertLineBreak");
-      else document.execCommand("insertHTML", false, "<br>");
-    } catch (_) {}
+    if (attempt === 0) {
+      pressShiftEnter(editor);
+    } else {
+      placeCaretAtEnd(editor);
+      try { document.execCommand("insertLineBreak"); } catch (_) {}
+    }
+    logDebug("line-break", { attempt, text: editorText(editor).slice(0, 120) });
     scheduleVerify();
   }
 
+  /** Compositor com assinatura "quase certa": "*Nome" sem o fechamento. */
+  function isBrokenSignature(text, name) {
+    const squash = (s) => norm(s).replace(/\s+/g, "");
+    const rest = squash(text);
+    const needle = squash("*" + name);
+    if (!rest || !needle) return false;
+    let leftover = rest;
+    let count = 0;
+    while (leftover.startsWith(needle) && leftover[needle.length] !== "*") {
+      leftover = leftover.slice(needle.length);
+      count++;
+    }
+    return count >= 1 && (leftover === "" || leftover === "*");
+  }
+
+  /** Compositor tem somente o nome no início e nada mais (sem mensagem digitada). */
+  function isOnlyOurSignature(editor) {
+    if (!state.name) return false;
+    const first = `*${state.name}*`;
+    const text = editorText(editor).trim();
+    if (!text) return false;
+    if (countOccurrences(text, first) >= 1 && isOnlySignatures(text, first)) return true;
+    return isBrokenSignature(text, state.name);
+  }
+
+  function clearComposer(editor) {
+    try {
+      editor.focus({ preventScroll: true });
+    } catch (_) {}
+    const sel = window.getSelection();
+    if (!sel) return false;
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    try { return document.execCommand("delete"); } catch (_) { return false; }
+  }
+
   /**
-   * Corrige "*Nome**Nome*" (ou mais cópias): seleciona tudo e apaga; a próxima
-   * verificação (depois do DOM assentar) re-insere uma única assinatura.
-   * Só é chamado quando o compositor tem apenas assinaturas repetidas.
+   * Corrige duplicata/broken ("*Nome**Nome*" ou "*Nome"): seleciona tudo e apaga;
+   * a próxima verificação (depois do DOM assentar) re-insere uma única assinatura.
+   * Só é chamado quando o compositor tem apenas assinaturas.
    */
   function repairDuplicateStep(editor) {
     if (view.repairAttempts >= 3) return;
@@ -333,17 +435,76 @@
     view.repairAttempts++;
     view.nextRepairAt = Date.now() + INSERT_RETRY_MS;
     view.repairing = true;
-    editor.focus();
-    const sel = window.getSelection();
-    if (!sel) return;
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    try { document.execCommand("delete"); } catch (_) {}
+    clearComposer(editor);
+    logDebug("repair", { text: editorText(editor).slice(0, 120) });
     view.insertStep = 0;
     view.nextAttemptAt = Date.now() + INSERT_RETRY_MS;
     scheduleVerify();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Rascunho: sair da conversa sem digitar nada                          */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * O WhatsApp salva o conteúdo do compositor como rascunho ao trocar de
+   * conversa. Se o campo só tem a nossa assinatura (o usuário não digitou
+   * nada), apagamos antes do clique em outra conversa — assim não fica rascunho.
+   */
+  function parkSignatureForLeave() {
+    if (view.parked) return;
+    const editor = getEditor();
+    if (!editor) return;
+    if (!state.flags.signature) return;
+    if (!isOnlyOurSignature(editor)) return; // usuário digitou algo: preserva o rascunho dele
+    view.parked = true;
+    view.prefilled = false;
+    view.userCleared = false;
+    view.emptySince = 0;
+    view.insertStep = 0;
+    clearComposer(editor);
+    try { editor.blur(); } catch (_) {}
+    logDebug("park", { text: editorText(editor).slice(0, 80) });
+    scheduleEvaluate(40);
+  }
+
+  function unparkSignature() {
+    if (!view.parked) return;
+    view.parked = false;
+    view.insertStep = 0;
+    view.nextAttemptAt = 0;
+    scheduleEvaluate(0);
+  }
+
+  function isComposerFocused(editor) {
+    const active = document.activeElement;
+    return !!(active && (active === editor || editor.contains(active)));
+  }
+
+  function onPointerDown(e) {
+    const target = e.target;
+    if (!target || target.nodeType !== 1) return;
+    if (target.closest(MODAL_TAG)) return;
+    if (target.closest("#main")) {
+      // Clique dentro da conversa (ex.: no compositor): se estava estacionada, reativa.
+      const editor = getEditor();
+      if (view.parked && editor && (editor === target || editor.contains(target) || target.closest("footer"))) {
+        unparkSignature();
+      }
+      return;
+    }
+    parkSignatureForLeave();
+  }
+
+  function onFocusIn() {
+    if (!view.parked) return;
+    const editor = getEditor();
+    if (editor && isComposerFocused(editor)) unparkSignature();
+  }
+
+  function onKeyDown() {
+    if (!view.parked) return;
+    setTimeout(onFocusIn, 0);
   }
 
   /* ------------------------------------------------------------------ */
@@ -567,6 +728,7 @@
     view.nextRepairAt = 0;
     view.repairing = false;
     view.awaitingSend = false;
+    view.parked = false;
     view.sentSig = chatKey ? getMessageSignature() : "0";
   }
 
@@ -625,6 +787,13 @@
       view.emptySince = 0;
     }
 
+    // 0) Assinatura "estacionada" para não virar rascunho ao sair da conversa:
+    // fica fora do compositor até o foco/click voltar para ele (ou trocar de conversa).
+    if (view.parked) {
+      if (!isComposerFocused(editor)) return;
+      unparkSignature();
+    }
+
     // 1) A assinatura já está no compositor?
     if (first) {
       const count = countOccurrences(text, first);
@@ -654,6 +823,12 @@
         }
         return;
       }
+    }
+
+    // 1b) Assinatura quebrada (ex.: "*Nome" sem o "*" final): repara.
+    if (first && text && isBrokenSignature(text, state.name)) {
+      repairDuplicateStep(editor);
+      return;
     }
 
     // 2) Sem assinatura no compositor.
@@ -724,6 +899,12 @@
     // Fallbacks para troca de conversa sem mutação relevante (hash/history).
     window.addEventListener("hashchange", () => scheduleEvaluate(120));
     window.addEventListener("focus", () => scheduleEvaluate(120));
+
+    // Sair da conversa sem digitar nada não deve virar rascunho.
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focus", onFocusIn, true);
+    document.addEventListener("keydown", onKeyDown, true);
 
     if (chrome && chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener(onStorageChanged);

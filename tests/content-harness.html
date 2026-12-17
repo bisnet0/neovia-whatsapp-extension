@@ -87,6 +87,19 @@
           const id = `false_5511999999999@c.us_${Date.now()}_${this._seq++}`;
           this._row("message-in", id, "mensagem recebida");
         },
+        /** Simula clicar fora da conversa (lista de chats / configurações). */
+        clickOutside() {
+          const aside = document.querySelector("aside");
+          aside.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+        },
+        focusComposer() {
+          document.getElementById("composer").focus();
+        },
+        clickComposer() {
+          const c = document.getElementById("composer");
+          c.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+          c.focus();
+        },
       };
     </script>
     <script>

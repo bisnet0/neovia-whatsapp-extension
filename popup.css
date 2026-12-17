@@ -408,3 +408,26 @@ input[type="text"]:focus {
   font-size: 11px;
   color: var(--muted);
 }
+
+.foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.diag {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.diag:hover {
+  color: var(--primary);
+}
