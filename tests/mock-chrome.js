@@ -58,6 +58,19 @@
       getURL(p) {
         return "/" + p;
       },
+      lastError: null,
+      sendMessage(msg, cb) {
+        if (msg && msg.type === "neovia:checkUpdate") {
+          let info = { latest: "1.2.0", current: "1.2.0", available: false, zip: "", page: "" };
+          try {
+            const raw = localStorage.getItem("__mock_update_info__");
+            if (raw) info = JSON.parse(raw);
+          } catch (_) {}
+          setTimeout(() => cb && cb(info), 0);
+          return;
+        }
+        cb && cb();
+      },
     },
     tabs: {
       query(_q, cb) {
