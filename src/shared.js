@@ -5,7 +5,7 @@
 (function () {
   const NS = (globalThis.NeoViaWA = globalThis.NeoViaWA || {});
 
-  NS.VERSION = "2.0.4";
+  NS.VERSION = "2.0.5";
 
   /** Servidor de atualização (GitHub Pages, grátis) — mesmo endereço do update_url do manifesto. */
   NS.UPDATE = {

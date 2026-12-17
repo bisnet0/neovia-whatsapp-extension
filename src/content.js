@@ -451,9 +451,9 @@
       try {
         try { target.focus({ preventScroll: true }); } catch (_) {}
         if (!setDomSelectionAll(editor)) continue;
-        await sleep(170);
+        await sleep(110);
         dispatchPasteText(target, text);
-        await sleep(140);
+        await sleep(90);
         const now = norm(editorText(getEditor() || editor)).trim();
         const eq = now === want || now.replace(/\s+/g, " ") === want.replace(/\s+/g, " ");
         logDebug("synced-paste", { tag: target.tagName, eq, now: now.slice(0, 60) });
@@ -501,6 +501,34 @@
     }
   }
 
+  let composerHideTimer = 0;
+  let composerHidden = null;
+
+  /** Esconde o texto do compositor enquanto a assinatura é aplicada e a mensagem sai. */
+  function hideComposer(editor) {
+    try {
+      if (!editor) return;
+      if (!composerHidden) {
+        composerHidden = { el: editor, opacity: editor.style.opacity, visibility: editor.style.visibility };
+      }
+      editor.style.opacity = "0";
+      clearTimeout(composerHideTimer);
+      composerHideTimer = setTimeout(showComposer, 1200);
+    } catch (_) {}
+  }
+
+  function showComposer() {
+    clearTimeout(composerHideTimer);
+    composerHideTimer = 0;
+    try {
+      if (composerHidden && composerHidden.el) {
+        composerHidden.el.style.opacity = composerHidden.opacity || "";
+        composerHidden.el.style.visibility = composerHidden.visibility || "";
+      }
+    } catch (_) {}
+    composerHidden = null;
+  }
+
   function dispatchSyntheticEnter(editor) {
     bypassSendTrigger = true;
     try {
@@ -529,9 +557,10 @@
       if (!ed) return;
       const txt = editorText(ed);
       if (txt.trim() === "") {
-        if (attempt === 0 && !check._ok) {
+        if (!check._ok) {
           check._ok = true;
           logDebug("sent-ok", {});
+          showComposer();
         }
         return; // enviou
       }
@@ -539,6 +568,7 @@
       if (!ours) return;
       if (attempt >= 3) {
         logDebug("send-failed", { text: txt.slice(0, 80) });
+        showComposer();
         return;
       }
       attempt++;
@@ -556,7 +586,7 @@
       }
       setTimeout(check, 450);
     };
-    setTimeout(check, 350);
+    setTimeout(check, 130);
   }
 
   /**
@@ -570,6 +600,7 @@
     const rawText = editorText(editor);
     let ok = false;
     let how = "";
+    hideComposer(editor);
 
     if (prefixViaLexical(hint, editor, first)) {
       ok = await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
@@ -592,6 +623,7 @@
       logDebug("prefix-failed", { changed, text: editorText(ed0).slice(0, 80) });
       if (changed) await syncedPasteReplace(hint, ed0, rawText);
       triggerSend(ed0, "");
+      setTimeout(showComposer, 450);
       return false;
     }
 
