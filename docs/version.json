@@ -1,8 +1,8 @@
 {
-  "version": "2.0.6",
-  "publishedAt": "2026-12-17T14:47:25Z",
-  "notes": "flag Nome em toda mensagem ativa por padrao (normalizeFlags respeita NS.DEFAULTS)",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.6.zip",
+  "version": "2.1.0",
+  "publishedAt": "2026-12-17T16:20:36Z",
+  "notes": "assinatura tambem na legenda de anexos (preview de midia): nome + quebra + legenda, ou so o nome quando sem legenda",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.1.0.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

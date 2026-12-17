@@ -167,6 +167,45 @@
         },
       };
 
+      // Simula o preview de anexo do WhatsApp: legenda (contenteditable tipo Lexical) + botão Enviar próprios.
+      harness.mediaSent = [];
+      harness.closeMedia = function () {
+        const w = document.getElementById("media-preview");
+        if (w) w.remove();
+      };
+      harness.openMedia = function (text) {
+        harness.closeMedia();
+        const wrap = document.createElement("div");
+        wrap.id = "media-preview";
+        wrap.innerHTML = '<div id="caption" contenteditable="true"></div><button id="media-send" aria-label="Enviar" type="button"><span data-icon="send">➤</span></button>';
+        document.body.appendChild(wrap);
+        const cap = wrap.querySelector("#caption");
+        cap.setAttribute("data-lexical-editor", "true");
+        cap.addEventListener("paste", (e) => {
+          if (!e.clipboardData) return;
+          e.preventDefault();
+          const t = e.clipboardData.getData("text/plain");
+          const sel = getSelection();
+          const all = sel.rangeCount && !sel.isCollapsed && cap.contains(sel.anchorNode) && cap.contains(sel.focusNode);
+          if (all) {
+            cap.innerHTML = "";
+            String(t).split("\n").forEach((p, i) => {
+              if (i) cap.appendChild(document.createElement("br"));
+              if (p) cap.appendChild(document.createTextNode(p));
+            });
+          } else {
+            cap.textContent = (cap.textContent || "") + t;
+          }
+          cap.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+        });
+        wrap.querySelector("#media-send").addEventListener("click", () => {
+          harness.mediaSent.push((cap.innerText || "").trim());
+          wrap.remove();
+        });
+        if (text) cap.textContent = text;
+        return true;
+      };
+
       // Simula o "envio" do WhatsApp: botão Enviar e Enter sem Shift.
       document.getElementById("send-btn").addEventListener("click", () => harness.send());
       document.getElementById("composer").addEventListener("keydown", (e) => {

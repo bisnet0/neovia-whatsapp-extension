@@ -290,18 +290,96 @@
     }
   }
 
-  function findSendButton() {
-    const main = getMain();
-    if (!main) return null;
-    const footer = main.querySelector("footer") || main;
+  function isMainComposer(editor) {
     try {
-      const icon = footer.querySelector("[data-icon='send'], [data-icon*='send']");
-      if (icon) {
-        const btn = icon.closest("button, [role='button']");
-        if (btn) return btn;
+      if (!editor) return false;
+      const main = getMain();
+      const footer = main && main.querySelector("footer");
+      if (footer && footer.contains(editor)) return true;
+      const tid = editor.getAttribute && editor.getAttribute("data-testid");
+      return tid === "conversation-compose-box-input";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /** Contenteditable mais próximo de um nó (composer principal, legenda de mídia, etc.). */
+  function nearestEditable(node) {
+    try {
+      let el = node && node.nodeType === 1 ? node : node && node.parentElement;
+      for (let i = 0; i < 10 && el && el !== document.documentElement; i++, el = el.parentElement) {
+        if (el.isContentEditable && el.getAttribute && el.getAttribute("contenteditable") !== "false") return el;
       }
-      const buttons = footer.querySelectorAll("button, [role='button']");
-      for (const b of buttons) {
+    } catch (_) {}
+    return null;
+  }
+
+  /** Contenteditable dentro do mesmo container de um botão (ex.: legenda no preview de mídia). */
+  function findEditorNear(el) {
+    try {
+      let scope = el && el.parentElement;
+      for (let i = 0; i < 8 && scope && scope !== document.documentElement; i++, scope = scope.parentElement) {
+        const ed = scope.querySelector('div[contenteditable="true"][data-lexical-editor="true"], div[contenteditable="true"]');
+        if (ed) return ed;
+      }
+    } catch (_) {}
+    return getEditor();
+  }
+
+  /**
+   * Botão "Enviar" associado a um editor. Para o compositor principal procura no
+   * #main; para outros (legenda de mídia no preview de anexo) procura no
+   * container próximo, sem vazar para o rodapé do chat.
+   */
+  function findSendButtonNear(editor, isMain) {
+    try {
+      const btnIsSend = (b) => {
+        const label = String(b.getAttribute("aria-label") || b.getAttribute("title") || "").toLowerCase();
+        return label.indexOf("enviar") !== -1 || label.indexOf("send") !== -1;
+      };
+      const searchIn = (scope) => {
+        const icon = scope.querySelector("[data-icon='send'], [data-icon*='send']");
+        if (icon) {
+          const b = icon.closest("button, [role='button']");
+          if (b) return b;
+        }
+        for (const b of scope.querySelectorAll("button, [role='button']")) {
+          if (btnIsSend(b)) return b;
+        }
+        return null;
+      };
+      if (isMain) {
+        const main = getMain();
+        if (!main) return null;
+        return searchIn(main.querySelector("footer") || main);
+      }
+      const main = getMain();
+      const footer = main && main.querySelector("footer");
+      let scope = editor && editor.parentElement;
+      for (let i = 0; i < 8 && scope && scope !== document.documentElement; i++, scope = scope.parentElement) {
+        if (footer && scope.contains(footer)) break; // não pega o botão do compositor principal
+        const b = searchIn(scope);
+        if (b) return b;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function findSendButton() {
+    return findSendButtonNear(getEditor(), true);
+  }
+
+  /** O elemento clicado é (ou está dentro de) um botão de enviar? */
+  function findSendControlFromTarget(target) {
+    try {
+      if (!target || target.nodeType !== 1) return null;
+      const icon = target.closest("[data-icon='send'], [data-icon*='send']");
+      if (icon) {
+        const b = icon.closest("button, [role='button']");
+        if (b) return b;
+      }
+      const b = target.closest("button, [role='button']");
+      if (b) {
         const label = String(b.getAttribute("aria-label") || b.getAttribute("title") || "").toLowerCase();
         if (label.indexOf("enviar") !== -1 || label.indexOf("send") !== -1) return b;
       }
@@ -331,11 +409,11 @@
   /* Assinatura no envio                                                 */
   /* ------------------------------------------------------------------ */
 
-  function shouldPrefix(editor) {
+  function shouldPrefix(editor, allowEmpty) {
     if (!state.flags.signature || !state.name || !editor) return false;
     const text = editorText(editor).trim();
-    if (!text) return false;
     const first = `*${state.name}*`;
+    if (!text) return !!allowEmpty; // legenda de mídia vazia ainda recebe só o nome
     if (text.indexOf(first) === 0) return false; // já veio com a assinatura (ex.: colada)
     return true;
   }
@@ -362,7 +440,7 @@
    * (1) Estado do Lexical: coloca "*Nome*" + LineBreak no início do primeiro
    * parágrafo via getEditorState/parseEditorState/setEditorState.
    */
-  function prefixViaLexical(hint, editor, first) {
+  function prefixViaLexical(hint, editor, first, hasText) {
     const lex = getLexicalEditor(hint, editor);
     if (!lex) return false;
     if (typeof lex.getEditorState !== "function" || typeof lex.parseEditorState !== "function" || typeof lex.setEditorState !== "function") {
@@ -385,7 +463,9 @@
     const brNode = { type: "linebreak", version: 1 };
     const firstChild = root.children[0];
     if (firstChild && firstChild.type === "paragraph" && Array.isArray(firstChild.children)) {
-      firstChild.children = [sigNode, brNode, ...firstChild.children];
+      firstChild.children = hasText ? [sigNode, brNode, ...firstChild.children] : [sigNode];
+    } else if (hasText) {
+      root.children.unshift({ type: "paragraph", version: 1, direction: null, format: "", indent: 0, children: [sigNode, brNode] });
     } else {
       root.children.unshift({ type: "paragraph", version: 1, direction: null, format: "", indent: 0, children: [sigNode] });
     }
@@ -454,7 +534,7 @@
         await sleep(110);
         dispatchPasteText(target, text);
         await sleep(90);
-        const now = norm(editorText(getEditor() || editor)).trim();
+        const now = norm(editorText(editor)).trim();
         const eq = now === want || now.replace(/\s+/g, " ") === want.replace(/\s+/g, " ");
         logDebug("synced-paste", { tag: target.tagName, eq, now: now.slice(0, 60) });
         if (eq) return true;
@@ -464,7 +544,7 @@
   }
 
   async function prefixViaSelectionPaste(hint, editor, first, rawText) {
-    const desired = `${first}\n${rawText}`;
+    const desired = rawText.trim() === "" ? first : `${first}\n${rawText}`;
     if (await syncedPasteReplace(hint, editor, desired)) return true;
     // não ficou como esperado: restaura o texto original pelo mesmo caminho
     await syncedPasteReplace(hint, editor, rawText);
@@ -472,7 +552,7 @@
   }
 
   /** (3) Inserção DOM: só para compositores que não são Lexical (evita lixo no Lexical). */
-  function prefixViaDom(editor, first) {
+  function prefixViaDom(editor, first, hasText) {
     try {
       if (isLexicalLike(editor)) {
         logDebug("dom-skipped", { reason: "lexical-like" });
@@ -492,7 +572,7 @@
       range.collapse(true);
       sel.removeAllRanges();
       sel.addRange(range);
-      try { document.execCommand("insertText", false, `${first}\n`); } catch (_) {}
+      try { document.execCommand("insertText", false, hasText ? `${first}\n` : first); } catch (_) {}
       const ok = startsWithSignature(editorText(editor));
       logDebug("prefix-dom", { ok, text: editorText(editor).slice(0, 80) });
       return ok;
@@ -542,9 +622,11 @@
 
   /** Dispara o envio nativo do WhatsApp: botão Enviar (preferido) ou Enter sintético. */
   function triggerSend(editor, first) {
-    const btn = findSendButton();
+    const isMain = isMainComposer(editor);
+    const findBtn = () => findSendButtonNear(editor, isMain);
+    const btn = findBtn();
     const label = btn ? (btn.getAttribute("aria-label") || btn.getAttribute("data-icon") || btn.tagName) : null;
-    logDebug("trigger", { via: btn ? "click" : "enter", label });
+    logDebug("trigger", { via: btn ? "click" : "enter", label, scoped: isMain ? "main" : "media" });
     if (btn) {
       bypassSendTrigger = true;
       try { btn.click(); } catch (_) {} finally { bypassSendTrigger = false; }
@@ -553,7 +635,7 @@
     }
     let attempt = 0;
     const check = () => {
-      const ed = getEditor();
+      const ed = editor && editor.isConnected ? editor : getEditor();
       if (!ed) return;
       const txt = editorText(ed);
       if (txt.trim() === "") {
@@ -576,7 +658,7 @@
       if (attempt === 1) {
         dispatchSyntheticEnter(ed);
       } else {
-        const b2 = findSendButton();
+        const b2 = findSendButtonNear(ed, isMainComposer(ed));
         if (b2) {
           bypassSendTrigger = true;
           try { b2.click(); } catch (_) {} finally { bypassSendTrigger = false; }
@@ -596,14 +678,15 @@
    * assinatura antes de enviar; se nada funcionar, restaura o texto digitado e
    * envia sem assinatura (fail-open), nunca deixando lixo no campo.
    */
-  async function prefixAndTriggerSend(hint, editor, first) {
+  async function prefixAndTriggerSend(hint, editor, first, allowEmpty) {
     const rawText = editorText(editor);
+    const hasText = rawText.trim() !== "";
     let ok = false;
     let how = "";
     hideComposer(editor);
 
-    if (prefixViaLexical(hint, editor, first)) {
-      ok = await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
+    if (prefixViaLexical(hint, editor, first, hasText)) {
+      ok = await waitUntil(() => startsWithSignature(editorText(editor)), 450);
       how = "state";
       logDebug("prefix-state", { ok });
     }
@@ -613,23 +696,21 @@
       logDebug("prefix-paste", { ok });
     }
     if (!ok) {
-      ok = prefixViaDom(editor, first);
+      ok = prefixViaDom(editor, first, hasText);
       how = "dom";
     }
 
     if (!ok) {
-      const ed0 = getEditor() || editor;
-      const changed = norm(editorText(ed0)).trim() !== norm(rawText).trim();
-      logDebug("prefix-failed", { changed, text: editorText(ed0).slice(0, 80) });
-      if (changed) await syncedPasteReplace(hint, ed0, rawText);
-      triggerSend(ed0, "");
+      const changed = norm(editorText(editor)).trim() !== norm(rawText).trim();
+      logDebug("prefix-failed", { changed, text: editorText(editor).slice(0, 80) });
+      if (changed) await syncedPasteReplace(hint, editor, rawText);
+      triggerSend(editor, "");
       setTimeout(showComposer, 450);
       return false;
     }
 
-    const ed = getEditor() || editor;
-    logDebug("prefix-applied", { how, text: editorText(ed).slice(0, 80) });
-    triggerSend(ed, first);
+    logDebug("prefix-applied", { how, media: !isMainComposer(editor), text: editorText(editor).slice(0, 80) });
+    triggerSend(editor, first);
     return true;
   }
 
@@ -648,37 +729,44 @@
     return editor;
   }
 
-  /** Enter sem Shift no compositor = envio no WhatsApp Web. */
+  /**
+   * Enter sem Shift num compositor = envio no WhatsApp Web. Vale para o
+   * compositor do chat e para a legenda do preview de anexo (mídia).
+   */
   function onKeyDown(e) {
     if (!e || e.defaultPrevented || bypassSendTrigger) return;
     if (e.key !== "Enter" || e.shiftKey || e.altKey || e.isComposing) return;
-    const editor = getEditor();
-    if (!editor || !inEditor(e.target, editor)) return;
-    if (!shouldPrefix(editor)) return;
+    const editor = nearestEditable(e.target);
+    if (!editor) return;
+    const main = isMainComposer(editor);
+    if (!shouldPrefix(editor, !main)) return;
+    if (!main && !findSendButtonNear(editor, false)) return; // só intercepta dentro do preview de envio
 
     e.preventDefault();
     e.stopImmediatePropagation();
-    const hint = pickHint(e.target, editor);
-    logDebug("intercept-enter", { text: editorText(editor).slice(0, 80), src: describeEditor(hint) });
-    prefixAndTriggerSend(hint, editor, `*${state.name}*`);
+    const hint = editor;
+    logDebug(main ? "intercept-enter" : "intercept-enter-media", { text: editorText(editor).slice(0, 80), src: describeEditor(hint) });
+    prefixAndTriggerSend(hint, editor, `*${state.name}*`, !main);
   }
 
-  /** Clique no botão de enviar do rodapé do compositor. */
+  /** Clique em qualquer botão de enviar (chat ou preview de anexo). */
   function onDocClick(e) {
     if (!e || e.defaultPrevented || bypassSendTrigger) return;
     const target = e.target;
     if (!target || target.nodeType !== 1) return;
-    const btn = findSendButton();
+    const btn = findSendControlFromTarget(target);
     if (!btn) return;
-    if (!(target === btn || btn.contains(target))) return;
-    const editor = getEditor();
-    if (!editor || !shouldPrefix(editor)) return;
+
+    let editor = findEditorNear(btn);
+    if (!editor) return;
+    if (isMainComposer(editor)) editor = getEditor() || editor;
+    const main = isMainComposer(editor);
+    if (!shouldPrefix(editor, !main)) return;
 
     e.preventDefault();
     e.stopImmediatePropagation();
-    const hint = pickHint(null, editor);
-    logDebug("intercept-click", { text: editorText(editor).slice(0, 80), src: describeEditor(hint) });
-    prefixAndTriggerSend(hint, editor, `*${state.name}*`);
+    logDebug(main ? "intercept-click" : "intercept-click-media", { text: editorText(editor).slice(0, 80), src: describeEditor(editor) });
+    prefixAndTriggerSend(editor, editor, `*${state.name}*`, !main);
   }
 
   /* ------------------------------------------------------------------ */
