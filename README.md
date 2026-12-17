@@ -21,13 +21,15 @@ Extensão do Chrome (Manifest V3) do time NEOVIA para o WhatsApp Web. Ela expõe
 
 ### Flag "Proteger o nome contra exclusão"
 
-Atua por um listener de `beforeinput` em fase de captura (antes do Lexical) só quando `signature` e `protect` estão ligadas e o nome está salvo:
+Atua em captura no `document`, antes dos handlers do editor (Lexical), só quando `signature` e `protect` estão ligadas e o nome está salvo:
 
-- Backspace/Delete cujo alvo é um caractere da assinatura ou a quebra de linha logo após ela → bloqueado (`preventDefault` + `stopImmediatePropagation`).
-- Seleção que cobre parte da assinatura (ou assinatura + parte do texto) → exclusão/cola bloqueada.
+- **`keydown`** (o ponto crítico): o Lexical do WhatsApp trata Backspace/Delete no `keydown` e chama `preventDefault` — o `beforeinput` nem chega a existir. Por isso a interceptação acontece aqui: Backspace/Delete cujo alvo é um caractere da assinatura ou a quebra de linha após ela → `preventDefault` + `stopImmediatePropagation` (o handler do editor nem roda). Ctrl+X sobre a assinatura também é bloqueado. Ctrl+Backspace/Delete (exclusão por palavra) é tratado com margem extra.
+- **`beforeinput`** (complemento, para exclusões que não vêm de teclado, ex.: menu de contexto): mesma regra de interseção.
+- **`cut`/`paste`**: seleção que cobre parte da assinatura → bloqueado (colar por cima da assinatura também).
 - Seleção que cobre tudo (Ctrl+A + Backspace/Delete) → a exclusão é permitida (o texto do usuário some) e a assinatura é reinserida em seguida.
 - Texto do usuário depois da assinatura continua livre para editar/apagar.
 - Operações internas da extensão (`clearComposer` em reparo/park) passam por `protectBypass` para não serem bloqueadas.
+- O harness tem o modo `?lexical=1` que emula o Lexical (Backspace/Delete por keydown, sem beforeinput) para testar isso.
 
 ## Instalação (modo desenvolvedor)
 

@@ -174,6 +174,56 @@
         };
       }
     </script>
+    <script>
+      // ?lexical=1 simula o Lexical do WhatsApp: Backspace/Delete são tratados no
+      // keydown (preventDefault + comando interno), sem beforeinput de exclusão.
+      if (location.search.includes("lexical=1")) {
+        const c = document.getElementById("composer");
+        function textPos(n) {
+          const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+          let node;
+          let rem = n;
+          while ((node = walker.nextNode())) {
+            if (rem <= node.nodeValue.length) return { node, offset: rem };
+            rem -= node.nodeValue.length;
+          }
+          return { node: c, offset: c.childNodes.length };
+        }
+        function deleteAt(off) {
+          const a = textPos(off);
+          const b = textPos(off + 1);
+          const r = document.createRange();
+          r.setStart(a.node, a.offset);
+          r.setEnd(b.node, b.offset);
+          r.deleteContents();
+        }
+        c.addEventListener("keydown", (e) => {
+          if (e.isComposing) return;
+          if (e.key !== "Backspace" && e.key !== "Delete") return;
+          if (e.defaultPrevented) return;
+          e.preventDefault();
+          const sel = getSelection();
+          if (!sel.rangeCount) return;
+          const r = sel.getRangeAt(0);
+          if (!r.collapsed) {
+            r.deleteContents();
+          } else {
+            const pre = document.createRange();
+            pre.selectNodeContents(c);
+            pre.setEnd(r.startContainer, r.startOffset);
+            const off = pre.toString().length;
+            const target = e.key === "Backspace" ? off - 1 : off;
+            const total = (c.textContent || "").length;
+            if (target < 0 || target >= total) {
+              // fora dos limites: ignora
+            } else {
+              deleteAt(target);
+            }
+          }
+          c.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: e.key === "Backspace" ? "deleteContentBackward" : "deleteContentForward" }));
+        });
+      }
+    </script>
     <script src="/src/content.js"></script>
   </body>
 </html>

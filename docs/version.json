@@ -1,8 +1,8 @@
 {
-  "version": "1.4.1",
-  "publishedAt": "2026-12-17T13:23:42Z",
-  "notes": "corrige estado visual dos interruptores das flags no popup",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.4.1.zip",
+  "version": "1.4.2",
+  "publishedAt": "2026-12-17T13:49:05Z",
+  "notes": "protecao do nome agora intercepta keydown (Lexical trata Backspace/Delete antes do beforeinput)",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.4.2.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

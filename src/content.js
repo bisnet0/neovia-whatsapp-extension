@@ -517,12 +517,27 @@
     if (view.parked) {
       setTimeout(onFocusIn, 0);
     }
+    if (!e) return;
+    const t = e.target;
     // Enter sem Shift no compositor = envio no WhatsApp Web.
-    if (e && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       const editor = getEditor();
-      const t = e.target;
       if (editor && t && (t === editor || editor.contains(t))) markSendIntent("send-key");
     }
+
+    // Proteção da assinatura: o Lexical (WhatsApp) trata Backspace/Delete no
+    // keydown e chama preventDefault antes de qualquer beforeinput — então a
+    // interceptação tem que acontecer aqui, em captura no document.
+    if (e.altKey || e.isComposing) return;
+    const key = e.key;
+    const isBackspace = key === "Backspace";
+    const isDelete = key === "Delete";
+    const isCut = (key === "x" || key === "X") && (e.ctrlKey || e.metaKey);
+    if (!isBackspace && !isDelete && !isCut) return;
+    if (protectBypass > 0 || !protectionActive()) return;
+    const editor = getEditor();
+    if (!editor || !t || !(t === editor || editor.contains(t))) return;
+    protect(e, isCut ? "cut" : isBackspace ? "backward" : "forward", e.ctrlKey || e.metaKey || e.altKey);
   }
 
   function onFocusIn() {
@@ -559,12 +574,63 @@
   }
 
   /**
-   * Intercepta antes do Lexical qualquer exclusão que atingiria a assinatura.
-   * - Backspace/Delete dentro ou colado no nome (e na quebra de linha): bloqueia.
-   * - Seleção que parcialmente cobre a assinatura: bloqueia.
-   * - Seleção que cobre tudo (selecionar tudo + apagar): deixa apagar; a
-   *   assinatura é reinserida logo em seguida.
+   * Decide se a operação atual (Backspace/Delete/cut/paste/beforeinput) atinge
+   * a assinatura. Se atingir:
+   * - seleção que cobre tudo → deixa apagar e a assinatura volta em seguida;
+   * - qualquer outro caso → bloqueia (preventDefault + stopImmediatePropagation).
+   * Devolve true quando bloqueou.
    */
+  function protect(e, mode, wordish) {
+    const editor = getEditor();
+    if (!editor) return false;
+    const first = `*${state.name}*`;
+    const text = norm(editor.textContent || editor.innerText || "");
+    const sigIndex = text.indexOf(first);
+    if (sigIndex === -1) return false;
+    let protectedEnd = sigIndex + first.length;
+    if (text[protectedEnd] === "\n" || text[protectedEnd] === "\r") protectedEnd += 1;
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    const range = sel.getRangeAt(0);
+    if (!editor.contains(range.startContainer) && range.startContainer !== editor) return false;
+    const startOff = textOffsetInEditor(editor, range.startContainer, range.startOffset);
+    if (startOff < 0) return false;
+
+    if (range.collapsed) {
+      if (mode === "backward") {
+        const targetOff = startOff - 1;
+        const hits = targetOff >= sigIndex && targetOff < protectedEnd;
+        const wordHits = !!wordish && startOff > sigIndex && startOff <= protectedEnd;
+        if (hits || wordHits) {
+          blockInput(e, "key-backward");
+          return true;
+        }
+      } else if (mode === "forward") {
+        if (startOff >= sigIndex && startOff < protectedEnd) {
+          blockInput(e, "key-forward");
+          return true;
+        }
+      }
+      return false;
+    }
+
+    const selText = norm(range.toString());
+    const endOff = startOff + selText.length;
+    const intersects = startOff < protectedEnd && endOff > sigIndex;
+    if (!intersects) return false;
+
+    const coversAll = startOff <= sigIndex && endOff >= text.replace(/\s+$/, "").length;
+    if (coversAll && mode !== "paste") {
+      view.restoreAfterDelete = true;
+      logDebug("protect-allow-all", { mode });
+      scheduleEvaluate(80);
+      return false;
+    }
+    blockInput(e, "key-" + mode);
+    return true;
+  }
+
   function onBeforeInput(e) {
     if (protectBypass > 0 || !protectionActive()) return;
     const inputType = String(e.inputType || "");
@@ -577,42 +643,25 @@
     const target = e.target;
     if (!target || !(target === editor || editor.contains(target))) return;
 
-    const first = `*${state.name}*`;
-    const text = norm(editor.textContent || editor.innerText || "");
-    const sigIndex = text.indexOf(first);
-    if (sigIndex === -1) return;
-
-    let protectedEnd = sigIndex + first.length;
-    if (text[protectedEnd] === "\n" || text[protectedEnd] === "\r") protectedEnd += 1;
-
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    const range = sel.getRangeAt(0);
-    if (!editor.contains(range.startContainer) && range.startContainer !== editor) return;
-    const startOff = textOffsetInEditor(editor, range.startContainer, range.startOffset);
-    if (startOff < 0) return;
-
-    if (range.collapsed) {
-      if (!isDelete) return;
-      const backward = inputType.toLowerCase().indexOf("backward") !== -1 || inputType === "deleteContent";
-      const targetOff = backward ? startOff - 1 : startOff;
-      if (targetOff >= sigIndex && targetOff < protectedEnd) blockInput(e, inputType);
-      return;
+    if (isDelete) {
+      const lower = inputType.toLowerCase();
+      const forward = lower.indexOf("forward") !== -1;
+      const wordish = lower.indexOf("word") !== -1 || lower.indexOf("line") !== -1;
+      protect(e, forward ? "forward" : "backward", wordish);
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed) protect(e, "paste");
     }
+  }
 
-    const selText = norm(range.toString());
-    const endOff = startOff + selText.length;
-    const intersects = startOff < protectedEnd && endOff > sigIndex;
-    if (!intersects) return;
+  function onCut(e) {
+    if (protectBypass > 0 || !protectionActive()) return;
+    protect(e, "cut");
+  }
 
-    const coversAll = startOff <= sigIndex && endOff >= text.replace(/\s+$/, "").length;
-    if (isDelete && coversAll) {
-      view.restoreAfterDelete = true;
-      logDebug("protect-allow-all", { inputType });
-      scheduleEvaluate(80);
-      return;
-    }
-    blockInput(e, inputType);
+  function onPaste(e) {
+    if (protectBypass > 0 || !protectionActive()) return;
+    protect(e, "paste");
   }
 
   /* ------------------------------------------------------------------ */
@@ -1050,6 +1099,8 @@
     document.addEventListener("focus", onFocusIn, true);
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("beforeinput", onBeforeInput, true);
+    document.addEventListener("cut", onCut, true);
+    document.addEventListener("paste", onPaste, true);
 
     if (chrome && chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener(onStorageChanged);
