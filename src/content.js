@@ -142,11 +142,16 @@
     return title || null;
   }
 
-  /** Texto do compositor: textContent (não depende de layout) com innerText de reserva. */
+  /**
+   * Texto do compositor com quebras de linha visíveis: innerText reflete <br> e
+   * parágrafos do Lexical (textContent ignora <br> e "cola" as linhas). Cai
+   * para textContent se innerText vier vazio.
+   */
   function editorText(editor) {
-    const tc = norm(editor.textContent);
-    if (tc.trim() !== "") return tc;
-    return norm(editor.innerText);
+    let it = "";
+    try { it = norm(editor.innerText); } catch (_) {}
+    if (it.trim() !== "") return it;
+    return norm(editor.textContent);
   }
 
   /** O Lexical expõe o editor no próprio elemento raiz (rootElement.__lexicalEditor). */
@@ -450,8 +455,9 @@
         dispatchPasteText(target, text);
         await sleep(140);
         const now = norm(editorText(getEditor() || editor)).trim();
-        logDebug("synced-paste", { tag: target.tagName, eq: now === want, now: now.slice(0, 60) });
-        if (now === want) return true;
+        const eq = now === want || now.replace(/\s+/g, " ") === want.replace(/\s+/g, " ");
+        logDebug("synced-paste", { tag: target.tagName, eq, now: now.slice(0, 60) });
+        if (eq) return true;
       } catch (_) {}
     }
     return false;
@@ -522,7 +528,13 @@
       const ed = getEditor();
       if (!ed) return;
       const txt = editorText(ed);
-      if (txt.trim() === "") return; // enviou
+      if (txt.trim() === "") {
+        if (attempt === 0 && !check._ok) {
+          check._ok = true;
+          logDebug("sent-ok", {});
+        }
+        return; // enviou
+      }
       const ours = first && norm(txt).replace(/^\s+/, "").indexOf(first) === 0;
       if (!ours) return;
       if (attempt >= 3) {

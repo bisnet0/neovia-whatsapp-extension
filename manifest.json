@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Neovia WA",
   "short_name": "Neovia WA",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Flags internas da NEOVIA para o WhatsApp Web.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs5kN0Gs7IvtP2utJHaTQKDkZ2mEk1vBdBIbvQI/SUrE94MheoTHf/xnZzYG1pKC2kd5crvo12jRZ8gXAKhQV4AjmEvemi7rX0Bcp9Qp/bwFq0/Jrcbvm5Rmle9HtC25rtBiLN5MnDchr4yYSpdfehumD3OnkwsxIiVh5pJ2CitfEOcQ1ev+CgbPQ8+0w0XzbA1v2oEgjpEiEiqsyrMt7iC5Dhs3zp/5uwDRbY4Bv3p9iltc61zU95e0/YnuIPoeyEEOjPJsVhHQOrkJkuSMcLEaB5ciq5m12FiVG5B4/KGsHo8w+wJ5XoN115GTpy/nKCFGtRYytiR4PQOofC8N3sQIDAQAB",
   "update_url": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

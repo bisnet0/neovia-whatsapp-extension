@@ -230,7 +230,12 @@
           const text = e.clipboardData.getData("text/plain");
           const sel = getSelection();
           if (sel.rangeCount && !sel.isCollapsed && c.contains(sel.anchorNode) && c.contains(sel.focusNode)) {
-            c.textContent = text;
+            // como o Lexical: quebras viram <br> (textContent "cola" as linhas, innerText não)
+            c.innerHTML = "";
+            String(text).split("\\n").forEach((p, i) => {
+              if (i) c.appendChild(document.createElement("br"));
+              if (p) c.appendChild(document.createTextNode(p));
+            });
           } else {
             c.textContent = (c.textContent || "") + text; // cursor no fim
           }

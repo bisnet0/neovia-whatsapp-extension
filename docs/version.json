@@ -1,8 +1,8 @@
 {
-  "version": "2.0.3",
-  "publishedAt": "2026-12-17T14:29:51Z",
-  "notes": "envio: seleciona tudo pela Selection do DOM (Lexical sincroniza via selectionchange) + paste sintetico substitui; valida texto exato antes de enviar",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.3.zip",
+  "version": "2.0.4",
+  "publishedAt": "2026-12-17T14:34:10Z",
+  "notes": "validacao usa innerText (o <br> do Lexical nao aparece no textContent): assinatura aplicada no paste passa a ser confirmada e a mensagem e enviada com o nome",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.4.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",
