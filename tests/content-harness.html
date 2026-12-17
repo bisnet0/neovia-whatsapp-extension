@@ -199,7 +199,8 @@
     <script>
       // ?lexical=1 simula o Lexical do WhatsApp: Backspace/Delete são tratados no
       // keydown (preventDefault + comando interno), sem beforeinput de exclusão.
-      if (location.search.includes("lexical=1")) {
+      const __lexMode = location.search.includes("lexical=1") ? 1 : location.search.includes("lexical=2") ? 2 : 0;
+      if (__lexMode) {
         const c = document.getElementById("composer");
         function textPos(n) {
           const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
@@ -219,6 +220,27 @@
           r.setEnd(b.node, b.offset);
           r.deleteContents();
         }
+        // Ctrl+A e paste: caminhos nativos do Lexical (usados quando __lexicalEditor não existe)
+        c.addEventListener("keydown", (e) => {
+          if (e.defaultPrevented) return;
+          if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) {
+            e.preventDefault();
+            const r = document.createRange();
+            r.selectNodeContents(c);
+            const s2 = getSelection();
+            s2.removeAllRanges();
+            s2.addRange(r);
+          }
+        });
+        c.addEventListener("paste", (e) => {
+          if (!e.clipboardData) return;
+          e.preventDefault();
+          c.textContent = e.clipboardData.getData("text/plain");
+          c.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        });
+        if (__lexMode === 2) {
+          // modo 2: sem __lexicalEditor (força o caminho Ctrl+A + paste da extensão)
+        } else {
         c.addEventListener("keydown", (e) => {
           if (e.isComposing) return;
           if (e.key !== "Backspace" && e.key !== "Delete") return;
@@ -293,6 +315,7 @@
             c.dispatchEvent(new InputEvent("input", { bubbles: true }));
           },
         };
+        }
       }
     </script>
     <script src="/src/content.js"></script>

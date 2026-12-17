@@ -152,11 +152,37 @@
   /** O Lexical expõe o editor no próprio elemento raiz (rootElement.__lexicalEditor). */
   function getLexicalEditor(editor) {
     try {
-      if (editor.__lexicalEditor) return editor.__lexicalEditor;
-      const parent = editor.parentElement;
-      if (parent && parent.__lexicalEditor) return parent.__lexicalEditor;
-      const inner = editor.querySelector && editor.querySelector("[contenteditable]");
-      if (inner && inner.__lexicalEditor) return inner.__lexicalEditor;
+      const seen = new Set();
+      const check = (el) => {
+        if (!el || seen.has(el)) return null;
+        seen.add(el);
+        if (el.__lexicalEditor && typeof el.__lexicalEditor.getEditorState === "function") return el.__lexicalEditor;
+        try {
+          for (const k of Object.keys(el)) {
+            if (k.toLowerCase().indexOf("lexical") === -1) continue;
+            const v = el[k];
+            if (v && typeof v.getEditorState === "function" && typeof v.setEditorState === "function") return v;
+          }
+        } catch (_) {}
+        return null;
+      };
+      let found = check(editor);
+      if (found) return found;
+      let up = editor.parentElement;
+      for (let i = 0; i < 6 && up && up.id !== "main"; i++) {
+        found = check(up);
+        if (found) return found;
+        up = up.parentElement;
+      }
+      const queue = [[editor, 0]];
+      while (queue.length) {
+        const [node, depth] = queue.shift();
+        if (depth > 3 || !node) continue;
+        found = check(node);
+        if (found) return found;
+        const kids = node.children || [];
+        for (let i = 0; i < kids.length; i++) queue.push([kids[i], depth + 1]);
+      }
     } catch (_) {}
     return null;
   }
@@ -166,7 +192,7 @@
     if (!main) return null;
     const footer = main.querySelector("footer") || main;
     try {
-      const icon = footer.querySelector("[data-icon='send']");
+      const icon = footer.querySelector("[data-icon='send'], [data-icon*='send']");
       if (icon) {
         const btn = icon.closest("button, [role='button']");
         if (btn) return btn;
@@ -211,6 +237,24 @@
     return true;
   }
 
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function waitUntil(pred, timeout) {
+    const start = Date.now();
+    for (;;) {
+      let ok = false;
+      try { ok = !!pred(); } catch (_) {}
+      if (ok) return true;
+      if (Date.now() - start >= timeout) return false;
+      await sleep(30);
+    }
+  }
+
+  function startsWithSignature(text) {
+    if (!state.name) return false;
+    return norm(text).replace(/^\s+/, "").indexOf(`*${state.name}*`) === 0;
+  }
+
   /**
    * Coloca "*Nome*" + LineBreak no início do primeiro parágrafo do estado do
    * Lexical (o editor do compositor). Não mexe no DOM na mão: o Lexical
@@ -218,18 +262,26 @@
    */
   function prefixViaLexical(editor, first) {
     const lex = getLexicalEditor(editor);
-    if (!lex) return false;
+    if (!lex) {
+      logDebug("lexical-not-found", { editor: (editor && editor.tagName) || null });
+      return false;
+    }
     if (typeof lex.getEditorState !== "function" || typeof lex.parseEditorState !== "function" || typeof lex.setEditorState !== "function") {
+      logDebug("lexical-incomplete", {});
       return false;
     }
     let data;
     try {
       data = lex.getEditorState().toJSON();
-    } catch (_) {
+    } catch (err) {
+      logDebug("lexical-error", { stage: "toJSON", msg: String(err).slice(0, 120) });
       return false;
     }
     const root = data && data.root;
-    if (!root || !Array.isArray(root.children)) return false;
+    if (!root || !Array.isArray(root.children)) {
+      logDebug("lexical-error", { stage: "root", msg: "sem root.children" });
+      return false;
+    }
 
     const sigNode = { type: "text", version: 1, detail: 0, format: 0, mode: "normal", style: "", text: first };
     const brNode = { type: "linebreak", version: 1 };
@@ -248,14 +300,33 @@
     }
     try {
       lex.setEditorState(lex.parseEditorState(JSON.stringify(data)));
-    } catch (_) {
+    } catch (err) {
+      logDebug("lexical-error", { stage: "setEditorState", msg: String(err).slice(0, 120) });
       return false;
     }
     logDebug("prefix-lexical", { before: editorText(editor).slice(0, 80) });
     return true;
   }
 
-  /** Reserva para páginas sem Lexical (ou se o editor interno não estiver exposto). */
+  /**
+   * Reserva via eventos nativos do Lexical: Ctrl+A sintético (o Lexical trata
+   * no keydown e seleciona tudo no estado dele) + paste sintético com o texto
+   * completo (o handler de paste do Lexical cria TextNode + LineBreakNodes).
+   */
+  async function prefixViaLexicalEvents(editor, first, rawText) {
+    try {
+      try { editor.focus({ preventScroll: true }); } catch (_) {}
+      dispatchSelectAllKey(editor);
+      await sleep(50);
+      dispatchPasteText(editor, `${first}
+${rawText}`);
+      return await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /** Reserva para páginas sem Lexical (ou harness sem __lexicalEditor): insere no início via DOM. */
   function prefixViaDom(editor, first) {
     try {
       try { editor.focus({ preventScroll: true }); } catch (_) {}
@@ -272,18 +343,53 @@
       range.collapse(true);
       sel.removeAllRanges();
       sel.addRange(range);
-      try { document.execCommand("insertText", false, first + "\n"); } catch (_) {}
-      let text = editorText(editor);
-      if (text.replace(/^\s+/, "").indexOf(first) !== 0) {
-        try { document.execCommand("insertText", false, first); } catch (_) {}
-        text = editorText(editor);
-      }
-      const ok = text.replace(/^\s+/, "").indexOf(first) === 0;
-      logDebug("prefix-dom", { ok, text: text.slice(0, 80) });
+      try { document.execCommand("insertText", false, `${first}\n`); } catch (_) {}
+      const ok = startsWithSignature(editorText(editor));
+      logDebug("prefix-dom", { ok, text: editorText(editor).slice(0, 80) });
       return ok;
     } catch (_) {
       return false;
     }
+  }
+
+  /** Restaura o texto original (usado só se nenhuma forma de assinar funcionou). */
+  async function restoreComposer(editor, rawText) {
+    try {
+      try { editor.focus({ preventScroll: true }); } catch (_) {}
+      dispatchSelectAllKey(editor);
+      await sleep(50);
+      dispatchPasteText(editor, rawText);
+      const ok = await waitUntil(() => norm(editorText(getEditor() || editor)).trim() === norm(rawText).trim(), 350);
+      if (ok) return true;
+    } catch (_) {}
+    try {
+      const sel = window.getSelection();
+      if (sel) {
+        editor.focus({ preventScroll: true });
+        const r = document.createRange();
+        r.selectNodeContents(editor);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        document.execCommand("insertText", false, rawText);
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function dispatchSelectAllKey(editor) {
+    editor.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "a", code: "KeyA", keyCode: 65, which: 65, ctrlKey: true, metaKey: true, bubbles: true, cancelable: true,
+      })
+    );
+  }
+
+  function dispatchPasteText(editor, text) {
+    try {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", text);
+      editor.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
+    } catch (_) {}
   }
 
   function dispatchSyntheticEnter(editor) {
@@ -298,55 +404,86 @@
   }
 
   /** Dispara o envio nativo do WhatsApp: botão Enviar (preferido) ou Enter sintético. */
-  function triggerSend(editor) {
+  function triggerSend(editor, first) {
     const btn = findSendButton();
+    const label = btn ? (btn.getAttribute("aria-label") || btn.getAttribute("data-icon") || btn.tagName) : null;
+    logDebug("trigger", { via: btn ? "click" : "enter", label });
     if (btn) {
-      logDebug("trigger-click", {});
       bypassSendTrigger = true;
       try { btn.click(); } catch (_) {} finally { bypassSendTrigger = false; }
-      // Se o botão não respondeu (mensagem ainda no campo), tenta Enter sintético.
-      setTimeout(() => {
-        const ed = getEditor();
-        if (ed && editorText(ed).trim() !== "" && shouldPrefixWasApplied(ed)) {
-          logDebug("trigger-enter-fallback", {});
-          dispatchSyntheticEnter(ed);
-        }
-      }, 250);
     } else {
-      logDebug("trigger-enter", {});
       dispatchSyntheticEnter(editor);
     }
-  }
-
-  function shouldPrefixWasApplied(editor) {
-    if (!state.name) return false;
-    return editorText(editor).indexOf(`*${state.name}*`) !== -1;
+    // Se a mensagem (com a assinatura) continuar no campo, tenta Enter e clique de novo.
+    let attempt = 0;
+    const check = () => {
+      const ed = getEditor();
+      if (!ed) return;
+      const txt = editorText(ed);
+      if (txt.trim() === "") return; // enviou
+      const ours = first && norm(txt).replace(/^\s+/, "").indexOf(first) === 0;
+      if (!ours) return; // não é a nossa mensagem (usuário já digitando outra)
+      if (attempt >= 3) {
+        logDebug("send-failed", { text: txt.slice(0, 80) });
+        return;
+      }
+      attempt++;
+      logDebug("send-retry", { attempt, text: txt.slice(0, 60) });
+      if (attempt === 1) {
+        dispatchSyntheticEnter(ed);
+      } else {
+        const b2 = findSendButton();
+        if (b2) {
+          bypassSendTrigger = true;
+          try { b2.click(); } catch (_) {} finally { bypassSendTrigger = false; }
+        } else {
+          dispatchSyntheticEnter(ed);
+        }
+      }
+      setTimeout(check, 450);
+    };
+    setTimeout(check, 350);
   }
 
   /**
-   * Aplica a assinatura no editor e dispara o envio. Para o Lexical
-   * (setEditorState) o DOM pode assentar em alguns ms — espera o prefixo
-   * aparecer antes de enviar (máx. ~360 ms).
+   * Coloca a assinatura no início da mensagem e dispara o envio.
+   * Ordem: (1) estado do Lexical → (2) Ctrl+A + paste nativos do Lexical →
+   * (3) inserção DOM. Valida que o texto começa com a assinatura antes de enviar;
+   * se nada funcionar, restaura o texto digitado e envia sem assinatura (fail-open).
    */
-  function prefixAndTriggerSend(editor, first) {
-    const applied = prefixViaLexical(editor, first) || prefixViaDom(editor, first);
-    if (!applied) {
+  async function prefixAndTriggerSend(editor, first) {
+    const rawText = editorText(editor);
+    let ok = false;
+    let how = "";
+
+    if (prefixViaLexical(editor, first)) {
+      ok = await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
+      how = "state";
+      logDebug("prefix-state", { ok });
+    }
+    if (!ok) {
+      ok = await prefixViaLexicalEvents(editor, first, rawText);
+      how = "events";
+      logDebug("prefix-events", { ok });
+    }
+    if (!ok) {
+      ok = prefixViaDom(editor, first);
+      how = "dom";
+    }
+
+    if (!ok) {
       logDebug("prefix-failed", { text: editorText(editor).slice(0, 80) });
+      // fail-open: não deixa lixo no campo; envia o que o usuário digitou
+      const ed0 = getEditor() || editor;
+      if (norm(editorText(ed0)).trim() !== norm(rawText).trim()) {
+        await restoreComposer(ed0, rawText);
+      }
+      triggerSend(getEditor() || editor, "");
       return false;
     }
-    let tries = 0;
-    const poll = () => {
-      const ed = getEditor() || editor;
-      const text = editorText(ed);
-      if (text.indexOf(first) !== -1 || tries >= 12) {
-        logDebug("prefix-applied", { tries, text: text.slice(0, 80) });
-        triggerSend(ed);
-      } else {
-        tries++;
-        setTimeout(poll, 30);
-      }
-    };
-    setTimeout(poll, 0);
+
+    logDebug("prefix-applied", { how, text: editorText(getEditor() || editor).slice(0, 80) });
+    triggerSend(getEditor() || editor, first);
     return true;
   }
 
