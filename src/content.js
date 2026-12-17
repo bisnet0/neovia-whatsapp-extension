@@ -394,14 +394,6 @@
     return true;
   }
 
-  function dispatchSelectAllKey(target) {
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "a", code: "KeyA", keyCode: 65, which: 65, ctrlKey: true, metaKey: true, bubbles: true, cancelable: true,
-      })
-    );
-  }
-
   function dispatchPasteText(target, text) {
     try {
       const dt = new DataTransfer();
@@ -411,31 +403,65 @@
   }
 
   /**
-   * (2) Eventos nativos: Ctrl+A sintético (o Lexical seleciona tudo no
-   * keydown) + paste sintético com "*Nome*\n<texto>" (o handler de paste do
-   * Lexical cria TextNode + LineBreakNode). Tenta em cada alvo plausível
-   * (elemento focado, wrapper, editores internos).
+   * Seleciona TODO o conteúdo do compositor pela Selection do DOM. O Lexical
+   * escuta `selectionchange` no document e sincroniza a seleção interna dele
+   * com a seleção do DOM (assíncrono, ~1 frame).
    */
-  async function prefixViaLexicalEvents(hint, editor, first, rawText) {
+  function setDomSelectionAll(editor) {
+    try {
+      const sel = window.getSelection();
+      if (!sel) return false;
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      const texts = [];
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.nodeValue && n.nodeValue.length) texts.push(n);
+      }
+      const range = document.createRange();
+      if (texts.length) {
+        range.setStart(texts[0], 0);
+        const last = texts[texts.length - 1];
+        range.setEnd(last, last.nodeValue.length);
+      } else {
+        range.selectNodeContents(editor);
+      }
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
+   * Substitui o conteúdo do compositor por `text`: seleciona tudo no DOM,
+   * espera o Lexical sincronizar a seleção interna e dispara um paste
+   * sintético (o handler de paste do Lexical cria TextNode + LineBreakNodes).
+   * Retorna true só se o compositor ficar exatamente igual a `text`.
+   */
+  async function syncedPasteReplace(hint, editor, text) {
     const targets = inputTargets(hint, editor);
+    const want = norm(text).trim();
     for (const target of targets) {
       try {
         try { target.focus({ preventScroll: true }); } catch (_) {}
-        dispatchSelectAllKey(target);
-        await sleep(60);
-        dispatchPasteText(target, `${first}\n${rawText}`);
-        const ok = await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
-        logDebug("events-target", { tag: target.tagName, cls: String(target.className || "").slice(0, 40), ok });
-        if (ok) return true;
-        if (norm(editorText(getEditor() || editor)).trim() !== norm(rawText).trim()) {
-          // o alvo alterou o texto de forma parcial: restaura antes de tentar outro
-          dispatchSelectAllKey(target);
-          await sleep(50);
-          dispatchPasteText(target, rawText);
-          await sleep(80);
-        }
+        if (!setDomSelectionAll(editor)) continue;
+        await sleep(170);
+        dispatchPasteText(target, text);
+        await sleep(140);
+        const now = norm(editorText(getEditor() || editor)).trim();
+        logDebug("synced-paste", { tag: target.tagName, eq: now === want, now: now.slice(0, 60) });
+        if (now === want) return true;
       } catch (_) {}
     }
+    return false;
+  }
+
+  async function prefixViaSelectionPaste(hint, editor, first, rawText) {
+    const desired = `${first}\n${rawText}`;
+    if (await syncedPasteReplace(hint, editor, desired)) return true;
+    // não ficou como esperado: restaura o texto original pelo mesmo caminho
+    await syncedPasteReplace(hint, editor, rawText);
     return false;
   }
 
@@ -467,22 +493,6 @@
     } catch (_) {
       return false;
     }
-  }
-
-  /** Restaura o texto original pelo caminho de eventos (Ctrl+A + paste). */
-  async function restoreViaEvents(hint, editor, rawText) {
-    const targets = inputTargets(hint, editor);
-    for (const target of targets) {
-      try {
-        try { target.focus({ preventScroll: true }); } catch (_) {}
-        dispatchSelectAllKey(target);
-        await sleep(60);
-        dispatchPasteText(target, rawText);
-        const ok = await waitUntil(() => norm(editorText(getEditor() || editor)).trim() === norm(rawText).trim(), 350);
-        if (ok) return true;
-      } catch (_) {}
-    }
-    return false;
   }
 
   function dispatchSyntheticEnter(editor) {
@@ -555,9 +565,9 @@
       logDebug("prefix-state", { ok });
     }
     if (!ok) {
-      ok = await prefixViaLexicalEvents(hint, editor, first, rawText);
-      how = "events";
-      logDebug("prefix-events", { ok });
+      ok = await prefixViaSelectionPaste(hint, editor, first, rawText);
+      how = "paste";
+      logDebug("prefix-paste", { ok });
     }
     if (!ok) {
       ok = prefixViaDom(editor, first);
@@ -568,7 +578,7 @@
       const ed0 = getEditor() || editor;
       const changed = norm(editorText(ed0)).trim() !== norm(rawText).trim();
       logDebug("prefix-failed", { changed, text: editorText(ed0).slice(0, 80) });
-      if (changed) await restoreViaEvents(hint, ed0, rawText);
+      if (changed) await syncedPasteReplace(hint, ed0, rawText);
       triggerSend(ed0, "");
       return false;
     }

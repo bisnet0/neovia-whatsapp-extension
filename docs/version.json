@@ -1,8 +1,8 @@
 {
-  "version": "2.0.2",
-  "publishedAt": "2026-12-17T14:21:37Z",
-  "notes": "envio: alvo dos eventos = elemento focado; Ctrl+A+paste em todos os alvos; busca do editor Lexical via React fiber; diagnostico com HTML do compositor; sem fallback DOM em editor Lexical (fail-open sem lixo)",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.2.zip",
+  "version": "2.0.3",
+  "publishedAt": "2026-12-17T14:29:51Z",
+  "notes": "envio: seleciona tudo pela Selection do DOM (Lexical sincroniza via selectionchange) + paste sintetico substitui; valida texto exato antes de enviar",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.3.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

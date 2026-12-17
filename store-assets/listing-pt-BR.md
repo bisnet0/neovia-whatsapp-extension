@@ -1,10 +1,10 @@
-# Ficha da Chrome Web Store — Neovia WA (v2.0.2)
+# Ficha da Chrome Web Store — Neovia WA (v2.0.3)
 
 Copie e cole os textos abaixo no Developer Dashboard da Chrome Web Store.
 
 ## Arquivo para upload
 
-`dist/neovia-whatsapp-extension-webstore-v2.0.2.zip`
+`dist/neovia-whatsapp-extension-webstore-v2.0.3.zip`
 
 Esse pacote é igual ao da extensão, mas **sem `update_url` e sem `key`** no manifesto (exigência da loja:
 a loja gerencia ID e atualizações; o aviso de atualização via GitHub Pages fica desligado automaticamente
@@ -99,7 +99,7 @@ fica salvo localmente no navegador.
 
 ## Enviar para revisão
 
-1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.0.2.zip`.
+1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.0.3.zip`.
 2. Clique em **Submit for review**.
 3. O status fica **Pending review**; a primeira revisão costuma levar de algumas horas a alguns dias
    (pode chegar a 1–2 semanas). Atualizações seguintes normalmente são mais rápidas.

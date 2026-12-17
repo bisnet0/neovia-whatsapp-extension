@@ -221,26 +221,23 @@
           r.setEnd(b.node, b.offset);
           r.deleteContents();
         }
-        // Ctrl+A e paste: caminhos nativos do Lexical (usados quando __lexicalEditor não existe)
-        c.addEventListener("keydown", (e) => {
-          if (e.defaultPrevented) return;
-          if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) {
-            e.preventDefault();
-            const r = document.createRange();
-            r.selectNodeContents(c);
-            const s2 = getSelection();
-            s2.removeAllRanges();
-            s2.addRange(r);
-          }
-        });
+        // Paste como no Lexical real: NÃO lê o clipboard do sistema; usa a seleção
+        // do DOM (sincronizada via selectionchange). Com seleção não-colapsada,
+        // substitui o conteúdo; com seleção colapsada, insere no cursor/fim.
         c.addEventListener("paste", (e) => {
           if (!e.clipboardData) return;
           e.preventDefault();
-          c.textContent = e.clipboardData.getData("text/plain");
-          c.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          const text = e.clipboardData.getData("text/plain");
+          const sel = getSelection();
+          if (sel.rangeCount && !sel.isCollapsed && c.contains(sel.anchorNode) && c.contains(sel.focusNode)) {
+            c.textContent = text;
+          } else {
+            c.textContent = (c.textContent || "") + text; // cursor no fim
+          }
+          c.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
         });
         if (__lexMode === 2) {
-          // modo 2: sem __lexicalEditor (força o caminho Ctrl+A + paste da extensão)
+          // modo 2: sem __lexicalEditor (força o caminho seleção + paste da extensão)
         } else {
         c.addEventListener("keydown", (e) => {
           if (e.isComposing) return;
