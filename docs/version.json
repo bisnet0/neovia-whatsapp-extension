@@ -1,8 +1,8 @@
 {
-  "version": "2.0.5",
-  "publishedAt": "2026-12-17T14:41:01Z",
-  "notes": "esconde o compositor (opacity 0) durante a assinatura e o envio: o nome nao aparece mais no campo, so no balao; janelas de espera reduzidas",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.5.zip",
+  "version": "2.0.6",
+  "publishedAt": "2026-12-17T14:47:25Z",
+  "notes": "flag Nome em toda mensagem ativa por padrao (normalizeFlags respeita NS.DEFAULTS)",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.6.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

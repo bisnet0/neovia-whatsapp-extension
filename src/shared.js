@@ -5,7 +5,7 @@
 (function () {
   const NS = (globalThis.NeoViaWA = globalThis.NeoViaWA || {});
 
-  NS.VERSION = "2.0.5";
+  NS.VERSION = "2.0.6";
 
   /** Servidor de atualização (GitHub Pages, grátis) — mesmo endereço do update_url do manifesto. */
   NS.UPDATE = {
@@ -51,7 +51,9 @@
   ];
 
   NS.DEFAULTS = {
-    flags: { signature: false },
+    // A flag já vem ativa: na primeira abertura da extensão o colaborador só
+    // informa o nome (modal) e a assinatura passa a valer para toda mensagem.
+    flags: { signature: true },
     name: "",
   };
 
@@ -86,7 +88,8 @@
   NS.normalizeFlags = function (raw) {
     const out = {};
     for (const f of NS.FLAGS) {
-      out[f.id] = !!(raw && raw[f.id] === true);
+      const def = !!(NS.DEFAULTS && NS.DEFAULTS.flags && NS.DEFAULTS.flags[f.id] === true);
+      out[f.id] = raw && typeof raw[f.id] === "boolean" ? raw[f.id] : def;
     }
     return out;
   };

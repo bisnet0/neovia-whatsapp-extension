@@ -1,10 +1,10 @@
-# Ficha da Chrome Web Store — Neovia WA (v2.0.5)
+# Ficha da Chrome Web Store — Neovia WA (v2.0.6)
 
 Copie e cole os textos abaixo no Developer Dashboard da Chrome Web Store.
 
 ## Arquivo para upload
 
-`dist/neovia-whatsapp-extension-webstore-v2.0.5.zip`
+`dist/neovia-whatsapp-extension-webstore-v2.0.6.zip`
 
 Esse pacote é igual ao da extensão, mas **sem `update_url` e sem `key`** no manifesto (exigência da loja:
 a loja gerencia ID e atualizações; o aviso de atualização via GitHub Pages fica desligado automaticamente
@@ -35,7 +35,7 @@ nessa versão).
 Neovia WA é a extensão interna da NEOVIA Engenharia para o WhatsApp Web. Ela expõe flags que
 cada colaborador ativa no popup da extensão.
 
-Flag "Nome em toda mensagem"
+Flag "Nome em toda mensagem" (já vem ativa na instalação — só informe o nome)
 • Toda mensagem ENVIADA sai com o nome do colaborador em negrito e uma quebra de linha na frente
   do texto. Exemplo:
   *João*
@@ -99,7 +99,7 @@ fica salvo localmente no navegador.
 
 ## Enviar para revisão
 
-1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.0.5.zip`.
+1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.0.6.zip`.
 2. Clique em **Submit for review**.
 3. O status fica **Pending review**; a primeira revisão costuma levar de algumas horas a alguns dias
    (pode chegar a 1–2 semanas). Atualizações seguintes normalmente são mais rápidas.

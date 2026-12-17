@@ -6,13 +6,13 @@ Extensão do Chrome (Manifest V3) da NEOVIA Engenharia para o WhatsApp Web. Ela 
 
 | Flag | O que faz |
 | --- | --- |
-| **Nome em toda mensagem** | Cada mensagem **enviada** sai com `*Seu nome*` em negrito + quebra de linha na frente do que foi digitado:<br>`*João*`<br>`oi tudo bem contigo` |
+| **Nome em toda mensagem** (ativa por padrão) | Cada mensagem **enviada** sai com `*Seu nome*` em negrito + quebra de linha na frente do que foi digitado:<br>`*João*`<br>`oi tudo bem contigo` |
 
 ### Como a flag funciona (assinatura no envio)
 
 O campo de mensagem fica **livre**: nada é pré-inserido, então não há rascunho, texto travado, nome apagado por Shift+Enter nem digitação antes da quebra. O nome entra **na hora do envio**:
 
-1. Ligue a flag no popup e informe seu nome uma única vez (modal NEOVIA). O nome fica salvo em `localStorage` (`neovia:collaboratorName`) e espelhado em `chrome.storage.local`.
+1. A flag já vem ligada. Na primeira vez que abrir o WhatsApp, informe seu nome no modal NEOVIA (dá para desligar/religar no popup). O nome fica salvo em `localStorage` (`neovia:collaboratorName`) e espelhado em `chrome.storage.local`.
 2. O colaborador digita a mensagem normalmente e aperta **Enter** ou clica em **Enviar**.
 3. A extensão intercepta o envio (captura no `document`, antes dos handlers do WhatsApp):
    - pega o estado do editor Lexical pelo `rootElement.__lexicalEditor` → `getEditorState().toJSON()`, insere um nó de texto `*Nome*` + `linebreak` no início do primeiro parágrafo e aplica com `parseEditorState` + `setEditorState`;
