@@ -318,12 +318,12 @@
   function findEditorNear(el) {
     try {
       let scope = el && el.parentElement;
-      for (let i = 0; i < 8 && scope && scope !== document.documentElement; i++, scope = scope.parentElement) {
+      for (let i = 0; i < 8 && scope && scope !== document.body && scope !== document.documentElement; i++, scope = scope.parentElement) {
         const ed = scope.querySelector('div[contenteditable="true"][data-lexical-editor="true"], div[contenteditable="true"]');
         if (ed) return ed;
       }
     } catch (_) {}
-    return getEditor();
+    return null;
   }
 
   /**
@@ -758,7 +758,16 @@
     if (!btn) return;
 
     let editor = findEditorNear(btn);
-    if (!editor) return;
+    if (!editor) {
+      // sem contenteditable no container do botão: só aceita se for o botão do compositor principal
+      const footerEd = getEditor();
+      if (!footerEd) return;
+      const footerBtn = findSendButtonNear(footerEd, true);
+      const ae = document.activeElement;
+      const activeInFooter = !!(ae && inEditor(ae, footerEd));
+      if (footerBtn === btn || activeInFooter) editor = footerEd;
+      else return;
+    }
     if (isMainComposer(editor)) editor = getEditor() || editor;
     const main = isMainComposer(editor);
     if (!shouldPrefix(editor, !main)) return;

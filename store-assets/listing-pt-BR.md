@@ -1,10 +1,10 @@
-# Ficha da Chrome Web Store — Neovia WA (v2.1.0)
+# Ficha da Chrome Web Store — Neovia WA (v2.1.1)
 
 Copie e cole os textos abaixo no Developer Dashboard da Chrome Web Store.
 
 ## Arquivo para upload
 
-`dist/neovia-whatsapp-extension-webstore-v2.1.0.zip`
+`dist/neovia-whatsapp-extension-webstore-v2.1.1.zip`
 
 Esse pacote é igual ao da extensão, mas **sem `update_url` e sem `key`** no manifesto (exigência da loja:
 a loja gerencia ID e atualizações; o aviso de atualização via GitHub Pages fica desligado automaticamente
@@ -44,6 +44,8 @@ Flag "Nome em toda mensagem" (já vem ativa na instalação — só informe o no
   linha) e a extensão coloca o nome antes de a mensagem sair.
 • O campo de mensagem fica livre — nada é pré-inserido. Não cria rascunho, não trava o texto e não
   interfere em mensagens que já começam com o nome.
+• Também funciona em anexos (arquivo, foto, vídeo): a legenda sai com o nome em negrito e
+  quebra de linha; sem legenda, a legenda recebe apenas o nome.
 • O nome é pedido uma única vez, num modal com a identidade da NEOVIA, e fica salvo localmente no
   navegador. No popup dá para editar ou trocar de nome quando quiser.
 
@@ -99,7 +101,7 @@ fica salvo localmente no navegador.
 
 ## Enviar para revisão
 
-1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.1.0.zip`.
+1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.1.1.zip`.
 2. Clique em **Submit for review**.
 3. O status fica **Pending review**; a primeira revisão costuma levar de algumas horas a alguns dias
    (pode chegar a 1–2 semanas). Atualizações seguintes normalmente são mais rápidas.

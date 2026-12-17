@@ -10,6 +10,8 @@ Extensão do Chrome (Manifest V3) da NEOVIA Engenharia para o WhatsApp Web. Ela 
 
 ### Como a flag funciona (assinatura no envio)
 
+Também vale para **anexos** (arquivo, foto, áudio, vídeo): no preview de envio, a legenda sai como `*Nome*` + quebra + legenda; se a legenda estiver vazia, ela é preenchida só com `*Nome*`. Funciona pelo Enter na legenda e pelo botão **Enviar** do preview (o botão é procurado no container do preview, sem confundir com o botão do chat).
+
 O campo de mensagem fica **livre**: nada é pré-inserido, então não há rascunho, texto travado, nome apagado por Shift+Enter nem digitação antes da quebra. O nome entra **na hora do envio**:
 
 1. A flag já vem ligada. Na primeira vez que abrir o WhatsApp, informe seu nome no modal NEOVIA (dá para desligar/religar no popup). O nome fica salvo em `localStorage` (`neovia:collaboratorName`) e espelhado em `chrome.storage.local`.
