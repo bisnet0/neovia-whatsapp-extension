@@ -18,7 +18,7 @@
       <div id="main">
         <header><span id="chat-title" title="João" dir="auto">João</span></header>
         <div id="msgs" class="copyable-area"></div>
-        <footer><div id="composer" contenteditable="true" data-lexical-editor="true"></div><button id="send-btn" type="button" aria-label="Enviar"><span data-icon="send">➤</span></button></footer>
+        <footer><div id="composer" contenteditable="true"></div><button id="send-btn" type="button" aria-label="Enviar"><span data-icon="send">➤</span></button></footer>
       </div>
       <aside style="padding: 16px; font-size: 12px; color: #555">
         <strong>Harness de teste</strong><br />Simula a estrutura do WhatsApp Web.
@@ -202,6 +202,7 @@
       const __lexMode = location.search.includes("lexical=1") ? 1 : location.search.includes("lexical=2") ? 2 : 0;
       if (__lexMode) {
         const c = document.getElementById("composer");
+        c.setAttribute("data-lexical-editor", "true");
         function textPos(n) {
           const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
           let node;

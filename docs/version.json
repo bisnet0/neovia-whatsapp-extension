@@ -1,8 +1,8 @@
 {
-  "version": "2.0.1",
-  "publishedAt": "2026-12-17T14:17:01Z",
-  "notes": "assinatura no envio: lookup amplo do editor Lexical, fallback Ctrl+A+paste nativo, valida prefixo antes de enviar, fail-open sem lixo no campo",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.1.zip",
+  "version": "2.0.2",
+  "publishedAt": "2026-12-17T14:21:37Z",
+  "notes": "envio: alvo dos eventos = elemento focado; Ctrl+A+paste em todos os alvos; busca do editor Lexical via React fiber; diagnostico com HTML do compositor; sem fallback DOM em editor Lexical (fail-open sem lixo)",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.2.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",

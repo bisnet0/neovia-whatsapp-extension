@@ -150,14 +150,14 @@
   }
 
   /** O Lexical expõe o editor no próprio elemento raiz (rootElement.__lexicalEditor). */
-  function getLexicalEditor(editor) {
+  function getLexicalEditor(hint, editor) {
     try {
       const seen = new Set();
       const check = (el) => {
-        if (!el || seen.has(el)) return null;
+        if (!el || el.nodeType !== 1 || seen.has(el)) return null;
         seen.add(el);
-        if (el.__lexicalEditor && typeof el.__lexicalEditor.getEditorState === "function") return el.__lexicalEditor;
         try {
+          if (el.__lexicalEditor && typeof el.__lexicalEditor.getEditorState === "function") return el.__lexicalEditor;
           for (const k of Object.keys(el)) {
             if (k.toLowerCase().indexOf("lexical") === -1) continue;
             const v = el[k];
@@ -166,25 +166,123 @@
         } catch (_) {}
         return null;
       };
-      let found = check(editor);
-      if (found) return found;
-      let up = editor.parentElement;
-      for (let i = 0; i < 6 && up && up.id !== "main"; i++) {
-        found = check(up);
+      const roots = [];
+      const ae = document.activeElement;
+      if (ae) roots.push(ae);
+      if (hint) roots.push(hint);
+      if (editor && editor !== hint) roots.push(editor);
+      const isEd = (v) => !!(v && typeof v.getEditorState === "function" && typeof v.setEditorState === "function" && typeof v.parseEditorState === "function");
+      const viaFiber = (el) => {
+        try {
+          let node = el;
+          for (let d = 0; d < 3 && node; d++, node = node.parentElement) {
+            const fk = Object.keys(node).find((k) => k.indexOf("__reactFiber$") === 0 || k.indexOf("__reactInternalInstance$") === 0);
+            if (!fk) continue;
+            let fiber = node[fk];
+            let steps = 0;
+            while (fiber && steps < 80) {
+              const mp = (() => { try { return fiber.memoizedProps; } catch (_) { return null; } })();
+              if (mp && typeof mp === "object") {
+                const vals = [mp.editor, mp.lexicalEditor, mp.value, mp.editorState];
+                for (const v of vals) {
+                  if (isEd(v)) return v;
+                  if (v && typeof v === "object") {
+                    try { for (const k of Object.keys(v)) if (isEd(v[k])) return v[k]; } catch (_) {}
+                  }
+                }
+              }
+              let hook = null;
+              try { hook = fiber.memoizedState; } catch (_) {}
+              let hs = 0;
+              while (hook && hs < 30) {
+                let v = null;
+                try { v = hook.memoizedState; } catch (_) {}
+                if (isEd(v)) return v;
+                if (v && typeof v === "object") {
+                  try { for (const k of Object.keys(v)) if (isEd(v[k])) return v[k]; } catch (_) {}
+                }
+                try { hook = hook.next; } catch (_) { hook = null; }
+                hs++;
+              }
+              try { fiber = fiber.return; } catch (_) { fiber = null; }
+              steps++;
+            }
+          }
+        } catch (_) {}
+        return null;
+      };
+      for (const root of roots) {
+        let found = check(root);
         if (found) return found;
-        up = up.parentElement;
-      }
-      const queue = [[editor, 0]];
-      while (queue.length) {
-        const [node, depth] = queue.shift();
-        if (depth > 3 || !node) continue;
-        found = check(node);
-        if (found) return found;
-        const kids = node.children || [];
-        for (let i = 0; i < kids.length; i++) queue.push([kids[i], depth + 1]);
+        found = viaFiber(root);
+        if (found) {
+          logDebug("lexical-via-fiber", {});
+          return found;
+        }
+        let up = root.parentElement;
+        for (let i = 0; i < 6 && up && up.id !== "main"; i++) {
+          found = check(up);
+          if (found) return found;
+          up = up.parentElement;
+        }
+        const queue = [[root, 0]];
+        while (queue.length) {
+          const [node, depth] = queue.shift();
+          if (depth > 6 || !node) continue;
+          found = check(node);
+          if (found) return found;
+          const kids = node.children || [];
+          for (let i = 0; i < kids.length; i++) queue.push([kids[i], depth + 1]);
+        }
       }
     } catch (_) {}
     return null;
+  }
+
+  /** O compositor parece ser o editor Lexical do WhatsApp? */
+  function isLexicalLike(editor) {
+    try {
+      if (!editor) return false;
+      if (editor.getAttribute && editor.getAttribute("data-lexical-editor") === "true") return true;
+      if (editor.closest && editor.closest("[data-lexical-editor]")) return true;
+      if (editor.querySelector && editor.querySelector("[data-lexical-editor], [data-lexical-text]")) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  /** Alvos prováveis para eventos sintéticos (foco atual, wrapper, editor interno). */
+  function inputTargets(hint, editor) {
+    const list = [];
+    const add = (el) => {
+      if (el && el.nodeType === 1 && list.indexOf(el) === -1) list.push(el);
+    };
+    add(document.activeElement);
+    add(hint);
+    add(editor);
+    try {
+      if (editor) {
+        for (const el of editor.querySelectorAll("[data-lexical-editor], [contenteditable]")) add(el);
+      }
+    } catch (_) {}
+    // só alvos dentro do compositor
+    return list.filter((el) => el === editor || (editor && editor.contains(el)));
+  }
+
+  function describeEditor(el) {
+    if (!el) return null;
+    try {
+      const html = (el.outerHTML || "").replace(/\s+/g, " ").slice(0, 300);
+      return {
+        tag: el.tagName,
+        id: el.id || "",
+        cls: String(el.className || "").slice(0, 60),
+        ce: el.getAttribute && el.getAttribute("contenteditable"),
+        lexAttr: el.getAttribute ? el.getAttribute("data-lexical-editor") : null,
+        html,
+      };
+    } catch (_) {
+      return { tag: el.tagName };
+    }
   }
 
   function findSendButton() {
@@ -256,16 +354,12 @@
   }
 
   /**
-   * Coloca "*Nome*" + LineBreak no início do primeiro parágrafo do estado do
-   * Lexical (o editor do compositor). Não mexe no DOM na mão: o Lexical
-   * reconcilia. É o mesmo estado que o WhatsApp serializa e envia.
+   * (1) Estado do Lexical: coloca "*Nome*" + LineBreak no início do primeiro
+   * parágrafo via getEditorState/parseEditorState/setEditorState.
    */
-  function prefixViaLexical(editor, first) {
-    const lex = getLexicalEditor(editor);
-    if (!lex) {
-      logDebug("lexical-not-found", { editor: (editor && editor.tagName) || null });
-      return false;
-    }
+  function prefixViaLexical(hint, editor, first) {
+    const lex = getLexicalEditor(hint, editor);
+    if (!lex) return false;
     if (typeof lex.getEditorState !== "function" || typeof lex.parseEditorState !== "function" || typeof lex.setEditorState !== "function") {
       logDebug("lexical-incomplete", {});
       return false;
@@ -274,7 +368,7 @@
     try {
       data = lex.getEditorState().toJSON();
     } catch (err) {
-      logDebug("lexical-error", { stage: "toJSON", msg: String(err).slice(0, 120) });
+      logDebug("lexical-error", { stage: "toJSON", msg: String(err).slice(0, 140) });
       return false;
     }
     const root = data && data.root;
@@ -282,53 +376,76 @@
       logDebug("lexical-error", { stage: "root", msg: "sem root.children" });
       return false;
     }
-
     const sigNode = { type: "text", version: 1, detail: 0, format: 0, mode: "normal", style: "", text: first };
     const brNode = { type: "linebreak", version: 1 };
     const firstChild = root.children[0];
     if (firstChild && firstChild.type === "paragraph" && Array.isArray(firstChild.children)) {
       firstChild.children = [sigNode, brNode, ...firstChild.children];
     } else {
-      root.children.unshift({
-        type: "paragraph",
-        version: 1,
-        direction: null,
-        format: "",
-        indent: 0,
-        children: [sigNode],
-      });
+      root.children.unshift({ type: "paragraph", version: 1, direction: null, format: "", indent: 0, children: [sigNode] });
     }
     try {
       lex.setEditorState(lex.parseEditorState(JSON.stringify(data)));
     } catch (err) {
-      logDebug("lexical-error", { stage: "setEditorState", msg: String(err).slice(0, 120) });
+      logDebug("lexical-error", { stage: "setEditorState", msg: String(err).slice(0, 140) });
       return false;
     }
     logDebug("prefix-lexical", { before: editorText(editor).slice(0, 80) });
     return true;
   }
 
-  /**
-   * Reserva via eventos nativos do Lexical: Ctrl+A sintético (o Lexical trata
-   * no keydown e seleciona tudo no estado dele) + paste sintético com o texto
-   * completo (o handler de paste do Lexical cria TextNode + LineBreakNodes).
-   */
-  async function prefixViaLexicalEvents(editor, first, rawText) {
-    try {
-      try { editor.focus({ preventScroll: true }); } catch (_) {}
-      dispatchSelectAllKey(editor);
-      await sleep(50);
-      dispatchPasteText(editor, `${first}
-${rawText}`);
-      return await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
-    } catch (_) {
-      return false;
-    }
+  function dispatchSelectAllKey(target) {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "a", code: "KeyA", keyCode: 65, which: 65, ctrlKey: true, metaKey: true, bubbles: true, cancelable: true,
+      })
+    );
   }
 
-  /** Reserva para páginas sem Lexical (ou harness sem __lexicalEditor): insere no início via DOM. */
+  function dispatchPasteText(target, text) {
+    try {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", text);
+      target.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
+    } catch (_) {}
+  }
+
+  /**
+   * (2) Eventos nativos: Ctrl+A sintético (o Lexical seleciona tudo no
+   * keydown) + paste sintético com "*Nome*\n<texto>" (o handler de paste do
+   * Lexical cria TextNode + LineBreakNode). Tenta em cada alvo plausível
+   * (elemento focado, wrapper, editores internos).
+   */
+  async function prefixViaLexicalEvents(hint, editor, first, rawText) {
+    const targets = inputTargets(hint, editor);
+    for (const target of targets) {
+      try {
+        try { target.focus({ preventScroll: true }); } catch (_) {}
+        dispatchSelectAllKey(target);
+        await sleep(60);
+        dispatchPasteText(target, `${first}\n${rawText}`);
+        const ok = await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
+        logDebug("events-target", { tag: target.tagName, cls: String(target.className || "").slice(0, 40), ok });
+        if (ok) return true;
+        if (norm(editorText(getEditor() || editor)).trim() !== norm(rawText).trim()) {
+          // o alvo alterou o texto de forma parcial: restaura antes de tentar outro
+          dispatchSelectAllKey(target);
+          await sleep(50);
+          dispatchPasteText(target, rawText);
+          await sleep(80);
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  /** (3) Inserção DOM: só para compositores que não são Lexical (evita lixo no Lexical). */
   function prefixViaDom(editor, first) {
     try {
+      if (isLexicalLike(editor)) {
+        logDebug("dom-skipped", { reason: "lexical-like" });
+        return false;
+      }
       try { editor.focus({ preventScroll: true }); } catch (_) {}
       const sel = window.getSelection();
       if (!sel) return false;
@@ -352,44 +469,20 @@ ${rawText}`);
     }
   }
 
-  /** Restaura o texto original (usado só se nenhuma forma de assinar funcionou). */
-  async function restoreComposer(editor, rawText) {
-    try {
-      try { editor.focus({ preventScroll: true }); } catch (_) {}
-      dispatchSelectAllKey(editor);
-      await sleep(50);
-      dispatchPasteText(editor, rawText);
-      const ok = await waitUntil(() => norm(editorText(getEditor() || editor)).trim() === norm(rawText).trim(), 350);
-      if (ok) return true;
-    } catch (_) {}
-    try {
-      const sel = window.getSelection();
-      if (sel) {
-        editor.focus({ preventScroll: true });
-        const r = document.createRange();
-        r.selectNodeContents(editor);
-        sel.removeAllRanges();
-        sel.addRange(r);
-        document.execCommand("insertText", false, rawText);
-      }
-    } catch (_) {}
+  /** Restaura o texto original pelo caminho de eventos (Ctrl+A + paste). */
+  async function restoreViaEvents(hint, editor, rawText) {
+    const targets = inputTargets(hint, editor);
+    for (const target of targets) {
+      try {
+        try { target.focus({ preventScroll: true }); } catch (_) {}
+        dispatchSelectAllKey(target);
+        await sleep(60);
+        dispatchPasteText(target, rawText);
+        const ok = await waitUntil(() => norm(editorText(getEditor() || editor)).trim() === norm(rawText).trim(), 350);
+        if (ok) return true;
+      } catch (_) {}
+    }
     return false;
-  }
-
-  function dispatchSelectAllKey(editor) {
-    editor.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "a", code: "KeyA", keyCode: 65, which: 65, ctrlKey: true, metaKey: true, bubbles: true, cancelable: true,
-      })
-    );
-  }
-
-  function dispatchPasteText(editor, text) {
-    try {
-      const dt = new DataTransfer();
-      dt.setData("text/plain", text);
-      editor.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
-    } catch (_) {}
   }
 
   function dispatchSyntheticEnter(editor) {
@@ -414,7 +507,6 @@ ${rawText}`);
     } else {
       dispatchSyntheticEnter(editor);
     }
-    // Se a mensagem (com a assinatura) continuar no campo, tenta Enter e clique de novo.
     let attempt = 0;
     const check = () => {
       const ed = getEditor();
@@ -422,7 +514,7 @@ ${rawText}`);
       const txt = editorText(ed);
       if (txt.trim() === "") return; // enviou
       const ours = first && norm(txt).replace(/^\s+/, "").indexOf(first) === 0;
-      if (!ours) return; // não é a nossa mensagem (usuário já digitando outra)
+      if (!ours) return;
       if (attempt >= 3) {
         logDebug("send-failed", { text: txt.slice(0, 80) });
         return;
@@ -448,21 +540,22 @@ ${rawText}`);
   /**
    * Coloca a assinatura no início da mensagem e dispara o envio.
    * Ordem: (1) estado do Lexical → (2) Ctrl+A + paste nativos do Lexical →
-   * (3) inserção DOM. Valida que o texto começa com a assinatura antes de enviar;
-   * se nada funcionar, restaura o texto digitado e envia sem assinatura (fail-open).
+   * (3) inserção DOM só se não for Lexical. Valida que o campo começa com a
+   * assinatura antes de enviar; se nada funcionar, restaura o texto digitado e
+   * envia sem assinatura (fail-open), nunca deixando lixo no campo.
    */
-  async function prefixAndTriggerSend(editor, first) {
+  async function prefixAndTriggerSend(hint, editor, first) {
     const rawText = editorText(editor);
     let ok = false;
     let how = "";
 
-    if (prefixViaLexical(editor, first)) {
+    if (prefixViaLexical(hint, editor, first)) {
       ok = await waitUntil(() => startsWithSignature(editorText(getEditor() || editor)), 450);
       how = "state";
       logDebug("prefix-state", { ok });
     }
     if (!ok) {
-      ok = await prefixViaLexicalEvents(editor, first, rawText);
+      ok = await prefixViaLexicalEvents(hint, editor, first, rawText);
       how = "events";
       logDebug("prefix-events", { ok });
     }
@@ -472,18 +565,17 @@ ${rawText}`);
     }
 
     if (!ok) {
-      logDebug("prefix-failed", { text: editorText(editor).slice(0, 80) });
-      // fail-open: não deixa lixo no campo; envia o que o usuário digitou
       const ed0 = getEditor() || editor;
-      if (norm(editorText(ed0)).trim() !== norm(rawText).trim()) {
-        await restoreComposer(ed0, rawText);
-      }
-      triggerSend(getEditor() || editor, "");
+      const changed = norm(editorText(ed0)).trim() !== norm(rawText).trim();
+      logDebug("prefix-failed", { changed, text: editorText(ed0).slice(0, 80) });
+      if (changed) await restoreViaEvents(hint, ed0, rawText);
+      triggerSend(ed0, "");
       return false;
     }
 
-    logDebug("prefix-applied", { how, text: editorText(getEditor() || editor).slice(0, 80) });
-    triggerSend(getEditor() || editor, first);
+    const ed = getEditor() || editor;
+    logDebug("prefix-applied", { how, text: editorText(ed).slice(0, 80) });
+    triggerSend(ed, first);
     return true;
   }
 
@@ -493,6 +585,13 @@ ${rawText}`);
 
   function inEditor(target, editor) {
     return !!(target && editor && (target === editor || editor.contains(target)));
+  }
+
+  function pickHint(eventTarget, editor) {
+    if (eventTarget && eventTarget.nodeType === 1 && inEditor(eventTarget, editor)) return eventTarget;
+    const ae = document.activeElement;
+    if (ae && ae.nodeType === 1 && inEditor(ae, editor)) return ae;
+    return editor;
   }
 
   /** Enter sem Shift no compositor = envio no WhatsApp Web. */
@@ -505,8 +604,9 @@ ${rawText}`);
 
     e.preventDefault();
     e.stopImmediatePropagation();
-    logDebug("intercept-enter", { text: editorText(editor).slice(0, 80) });
-    prefixAndTriggerSend(editor, `*${state.name}*`);
+    const hint = pickHint(e.target, editor);
+    logDebug("intercept-enter", { text: editorText(editor).slice(0, 80), src: describeEditor(hint) });
+    prefixAndTriggerSend(hint, editor, `*${state.name}*`);
   }
 
   /** Clique no botão de enviar do rodapé do compositor. */
@@ -522,8 +622,9 @@ ${rawText}`);
 
     e.preventDefault();
     e.stopImmediatePropagation();
-    logDebug("intercept-click", { text: editorText(editor).slice(0, 80) });
-    prefixAndTriggerSend(editor, `*${state.name}*`);
+    const hint = pickHint(null, editor);
+    logDebug("intercept-click", { text: editorText(editor).slice(0, 80), src: describeEditor(hint) });
+    prefixAndTriggerSend(hint, editor, `*${state.name}*`);
   }
 
   /* ------------------------------------------------------------------ */
