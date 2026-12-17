@@ -1,4 +1,4 @@
-# NEOVIA · WhatsApp Web
+# Neovia WA
 
 Extensão do Chrome (Manifest V3) do time NEOVIA para o WhatsApp Web. Ela expõe **flags** que cada colaborador liga ou desliga no popup da extensão.
 

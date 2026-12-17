@@ -1,5 +1,5 @@
 /*
- * NEOVIA · WhatsApp Web — content script
+ * Neovia WA — content script
  *
  * Flag "signature": ao abrir uma conversa nova (sem mensagens), preenche o
  * compositor com "*Nome do colaborador*" + quebra de linha. O nome é pedido

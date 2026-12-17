@@ -229,6 +229,31 @@ def write_docs(version, zip_path, zip_name, crx_path, ext_id, notes):
     return {"zip_url": zip_url, "crx_url": crx_url, "updates_url": updates_url}
 
 
+def build_store_zip(version):
+    """Pacote para a Chrome Web Store: sem update_url e sem key (a loja gerencia ID/updates)."""
+    store_dir = os.path.join(BUILD, "store-stage")
+    if os.path.exists(store_dir):
+        shutil.rmtree(store_dir)
+    os.makedirs(store_dir, exist_ok=True)
+    for rel in EXTENSION_FILES:
+        dst = os.path.join(store_dir, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, rel), dst)
+    manifest_path = os.path.join(store_dir, "manifest.json")
+    manifest = json.load(open(manifest_path, encoding="utf-8"))
+    manifest.pop("update_url", None)
+    manifest.pop("key", None)
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.makedirs(DIST, exist_ok=True)
+    out = os.path.join(DIST, f"{NAME}-webstore-v{version}.zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in EXTENSION_FILES:
+            z.write(os.path.join(store_dir, rel), rel)
+    return out
+
+
 def git_publish(version):
     for args in (
         ["git", "add", "-A"],
@@ -246,6 +271,7 @@ def main():
     ap.add_argument("--bump", choices=["patch", "minor", "major", "none"], default="none")
     ap.add_argument("--notes", default="")
     ap.add_argument("--push", action="store_true", help="git commit + push para o GitHub Pages")
+    ap.add_argument("--store", action="store_true", help="gera também o zip para a Chrome Web Store")
     args = ap.parse_args()
 
     version = read_version()
@@ -265,6 +291,9 @@ def main():
     print("crx:", os.path.join(DOCS, f"{NAME}.crx"))
     print("updates:", urls["updates_url"])
     print("zip url:", urls["zip_url"])
+    if args.store:
+        store_zip = build_store_zip(version)
+        print("webstore zip:", store_zip)
 
     if args.push:
         git_publish(version)

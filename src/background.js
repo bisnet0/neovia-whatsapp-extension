@@ -1,5 +1,5 @@
 /*
- * NEOVIA · WhatsApp Web — service worker
+ * Neovia WA — service worker
  *
  * Checa o servidor de atualização (GitHub Pages) e marca o ícone com um badge
  * quando existe versão nova. Para extensões instaladas via CRX + update_url o
@@ -12,6 +12,7 @@ const NS = globalThis.NeoViaWA;
 const CHECK_ALARM = "neovia-update-check";
 
 async function checkForUpdate() {
+  if (NS.isStoreManaged()) return null;
   try {
     const url = NS.UPDATE.versionUrl + "?t=" + Date.now();
     const res = await fetch(url, { cache: "no-store" });
@@ -43,10 +44,10 @@ async function updateBadge(info) {
     if (info && info.available) {
       await chrome.action.setBadgeBackgroundColor({ color: "#c3411e" });
       await chrome.action.setBadgeText({ text: "1" });
-      await chrome.action.setTitle({ title: "NEOVIA · WhatsApp Web — nova versão " + info.latest + " disponível" });
+      await chrome.action.setTitle({ title: "Neovia WA — nova versão " + info.latest + " disponível" });
     } else {
       await chrome.action.setBadgeText({ text: "" });
-      await chrome.action.setTitle({ title: "NEOVIA · WhatsApp Web" });
+      await chrome.action.setTitle({ title: "Neovia WA" });
     }
   } catch (_) {}
 }

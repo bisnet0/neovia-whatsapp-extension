@@ -1,4 +1,4 @@
-/* NEOVIA · WhatsApp Web — popup de flags */
+/* Neovia WA — popup de flags */
 (function () {
   const NS = globalThis.NeoViaWA;
   const state = { flags: NS.normalizeFlags(null), name: "" };
@@ -217,6 +217,10 @@
   }
 
   async function refreshUpdate() {
+    if (NS.isStoreManaged && NS.isStoreManaged()) {
+      renderUpdate(null);
+      return;
+    }
     try {
       const stored = await storageGet([NS.UPDATE.storageKey]);
       renderUpdate(stored && stored[NS.UPDATE.storageKey]);

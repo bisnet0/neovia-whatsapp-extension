@@ -1,17 +1,30 @@
 /*
- * NEOVIA · WhatsApp Web — definições compartilhadas entre popup e content script.
+ * Neovia WA — definições compartilhadas entre popup e content script.
  * Novas flags entram aqui (metadados) e ganham a lógica no content script.
  */
 (function () {
   const NS = (globalThis.NeoViaWA = globalThis.NeoViaWA || {});
 
-  NS.VERSION = "1.3.0";
+  NS.VERSION = "1.3.1";
 
   /** Servidor de atualização (GitHub Pages, grátis) — mesmo endereço do update_url do manifesto. */
   NS.UPDATE = {
     versionUrl: "https://bisnet0.github.io/neovia-whatsapp-extension/version.json",
     pageUrl: "https://bisnet0.github.io/neovia-whatsapp-extension/",
     storageKey: "neovia.update",
+  };
+
+  /**
+   * Instalação gerenciada pela Chrome Web Store: o manifesto empacotado para a
+   * loja não tem `update_url` (a loja cuida das atualizações). Nesse caso o
+   * aviso de "nova versão" via GitHub Pages fica desligado.
+   */
+  NS.isStoreManaged = function () {
+    try {
+      return !chrome.runtime.getManifest().update_url;
+    } catch (_) {
+      return false;
+    }
   };
 
   /** Compara versões "x.y.z": 1 se a > b, -1 se a < b, 0 se iguais. */
