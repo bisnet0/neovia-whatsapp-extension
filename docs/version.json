@@ -1,0 +1,10 @@
+{
+  "version": "1.2.0",
+  "publishedAt": "2026-12-17T12:05:45Z",
+  "notes": "assinatura idempotente (corrige duplicação) + servidor de atualização",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.2.0.zip",
+  "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
+  "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
+  "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",
+  "extensionId": "npdhnhggnogjgabbfeffgjgieddjhgbb"
+}

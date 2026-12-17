@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NEOVIA · WhatsApp Web</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img class="logo" src="assets/logo.png" alt="NEOVIA Engenharia" />
+      <span class="status" id="status" data-state="checking">
+        <span class="dot"></span>
+        <span class="status-text" id="status-text">Verificando…</span>
+      </span>
+    </header>
+
+    <div class="update" id="update-banner" hidden>
+      <div class="update-info">
+        <div class="update-title">Nova versão disponível <span id="update-version"></span></div>
+        <div class="update-sub"><a id="update-page" href="#" target="_blank" rel="noreferrer">Como atualizar</a></div>
+      </div>
+      <a class="update-link" id="update-link" href="#" target="_blank" rel="noreferrer">Baixar</a>
+    </div>
+
+    <main class="content">
+      <div class="section-head">
+        <span class="section-title">Flags</span>
+        <span class="section-count" id="flag-count">0 de 1 ativa</span>
+      </div>
+
+      <div id="flags"></div>
+
+      <p class="hint" id="hint" hidden>
+        As alterações valem na hora. Na primeira instalação, recarregue a aba do WhatsApp Web.
+      </p>
+    </main>
+
+    <footer class="foot">
+      <span>NEOVIA · Engenharia</span>
+      <span id="version">v1.0.0</span>
+    </footer>
+
+    <script src="src/shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

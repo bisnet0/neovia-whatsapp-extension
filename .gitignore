@@ -1,0 +1,7 @@
+# build/ e dist/ são artefatos: o que vai para o Pages é docs/
+build/
+dist/
+node_modules/
+
+# chave privada que assina o .crx (NUNCA versionar)
+keys/*.pem

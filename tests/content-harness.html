@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harness · content script NEOVIA</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; }
+      #app { display: flex; height: 100vh; }
+      #main { flex: 1; display: flex; flex-direction: column; max-width: 520px; border-right: 1px solid #ddd; }
+      header { padding: 12px 16px; background: #f0f2f5; }
+      #msgs { flex: 1; padding: 12px; overflow: auto; }
+      footer { padding: 10px 12px; background: #f0f2f5; }
+      #composer { min-height: 42px; background: #fff; border-radius: 8px; padding: 10px 12px; outline: none; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="main">
+        <header><span id="chat-title" title="João" dir="auto">João</span></header>
+        <div id="msgs" class="copyable-area"></div>
+        <footer><div id="composer" contenteditable="true" data-lexical-editor="true"></div></footer>
+      </div>
+      <aside style="padding: 16px; font-size: 12px; color: #555">
+        <strong>Harness de teste</strong><br />Simula a estrutura do WhatsApp Web.
+      </aside>
+    </div>
+
+    <script src="/tests/mock-chrome.js"></script>
+    <script src="/src/shared.js"></script>
+    <script>
+      window.harness = {
+        setChat(name, hasMessages) {
+          const t = document.getElementById("chat-title");
+          t.setAttribute("title", name);
+          t.textContent = name;
+          const msgs = document.getElementById("msgs");
+          msgs.innerHTML = hasMessages
+            ? '<div data-id="false_5511999999999@c.us_3EB0ABC"><div class="copyable-text">oi tudo bem</div></div>'
+            : "";
+          const composer = document.getElementById("composer");
+          composer.innerHTML = "";
+        },
+        composerText() {
+          return document.getElementById("composer").innerText;
+        },
+        composerHTML() {
+          return document.getElementById("composer").innerHTML;
+        },
+        modalPresent() {
+          const h = document.querySelector("neovia-signature-modal");
+          return !!(h && h.shadowRoot);
+        },
+        modalShadow() {
+          const h = document.querySelector("neovia-signature-modal");
+          return h ? h.shadowRoot : null;
+        },
+        noise() {
+          const d = document.createElement("div");
+          d.textContent = "x" + Math.random();
+          document.getElementById("msgs").appendChild(d);
+        },
+        _seq: 0,
+        _row(cls, id, text) {
+          const msgs = document.getElementById("msgs");
+          const row = document.createElement("div");
+          row.className = cls;
+          row.setAttribute("data-id", id);
+          row.textContent = text;
+          msgs.appendChild(row);
+        },
+        /** Simula envio: a linha da mensagem entra e o compositor é limpo. */
+        sendMessage({ rowFirst = false } = {}) {
+          const id = `true_5511999999999@c.us_${Date.now()}_${this._seq++}`;
+          const makeRow = () => this._row("message-out", id, "mensagem enviada");
+          const clear = () => {
+            document.getElementById("composer").innerHTML = "";
+          };
+          if (rowFirst) {
+            makeRow();
+            setTimeout(clear, 150);
+          } else {
+            clear();
+            setTimeout(makeRow, 150);
+          }
+        },
+        receiveMessage() {
+          const id = `false_5511999999999@c.us_${Date.now()}_${this._seq++}`;
+          this._row("message-in", id, "mensagem recebida");
+        },
+      };
+    </script>
+    <script>
+      // ?async=1 simula o Lexical do WhatsApp: o efeito do execCommand só aparece
+      // no DOM depois de um tempo (commit assíncrono), não de forma síncrona.
+      if (location.search.includes("async=1")) {
+        const orig = document.execCommand.bind(document);
+        document.execCommand = function (...args) {
+          const sel = window.getSelection();
+          const ranges = [];
+          for (let i = 0; i < sel.rangeCount; i++) ranges.push(sel.getRangeAt(i).cloneRange());
+          setTimeout(() => {
+            try {
+              sel.removeAllRanges();
+              ranges.forEach((r) => sel.addRange(r));
+            } catch (_) {}
+            try { orig(...args); } catch (_) {}
+          }, 70);
+          return true;
+        };
+      }
+    </script>
+    <script src="/src/content.js"></script>
+  </body>
+</html>

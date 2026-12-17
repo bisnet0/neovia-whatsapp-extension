@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NEOVIA · WhatsApp Web — Extensão</title>
+    <style>
+      :root {
+        --primary: #c3411e;
+        --primary-strong: #a63516;
+        --bg: #ffffff;
+        --surface: #f7f6f4;
+        --surface-strong: #efedea;
+        --border: #e2ded9;
+        --text: #1a1c1e;
+        --muted: #5d6369;
+        --faint: #9aa0a6;
+        --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { background: var(--surface); }
+      body {
+        margin: 0;
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 15px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+      .logo { height: 34px; width: auto; display: block; }
+      .badge {
+        font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+        color: var(--primary); background: rgba(195, 65, 30, 0.08);
+        border: 1px solid rgba(195, 65, 30, 0.28); border-radius: 999px; padding: 5px 12px;
+      }
+      h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; }
+      .lead { color: var(--muted); font-size: 16px; margin: 0 0 24px; max-width: 60ch; }
+      .card {
+        background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
+        padding: 22px 24px; margin-bottom: 16px;
+        box-shadow: 0 1px 2px rgba(26, 28, 30, 0.04), 0 8px 24px rgba(26, 28, 30, 0.04);
+      }
+      .card h2 { font-size: 18px; margin: 0 0 8px; letter-spacing: -0.01em; }
+      .card p { margin: 0 0 12px; color: var(--muted); }
+      .card p:last-child { margin-bottom: 0; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 4px; }
+      a.btn {
+        display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 11px;
+        font-weight: 700; font-size: 14px; text-decoration: none; border: 1px solid var(--primary);
+        transition: background 120ms ease, border-color 120ms ease;
+      }
+      a.btn.primary { background: var(--primary); color: #fff; }
+      a.btn.primary:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
+      a.btn.ghost { background: transparent; color: var(--text); border-color: var(--border); }
+      a.btn.ghost:hover { background: var(--surface); }
+      ol { margin: 8px 0 0; padding-left: 20px; }
+      ol li { margin-bottom: 6px; }
+      code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+      code { background: var(--surface); border: 1px solid var(--surface-strong); border-radius: 6px; padding: 1px 6px; }
+      pre {
+        background: #171a1d; color: #f3f4f5; border-radius: 12px; padding: 14px 16px;
+        overflow-x: auto; margin: 12px 0 4px; line-height: 1.5;
+      }
+      .meta { color: var(--faint); font-size: 13px; }
+      footer { margin-top: 28px; color: var(--faint); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      a { color: var(--primary); }
+      h3 { font-size: 15px; margin: 18px 0 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <img class="logo" src="logo.png" alt="NEOVIA Engenharia" />
+        <span class="badge">Versão 1.2.0 · 2026-12-17</span>
+      </header>
+
+      <h1>NEOVIA · WhatsApp Web</h1>
+      <p class="lead">
+        Extensão do Chrome com as flags internas da NEOVIA para o WhatsApp Web. A flag
+        <strong>Nome em toda mensagem</strong> começa cada mensagem com o nome do colaborador em
+        negrito e uma quebra de linha.
+      </p>
+
+      <div class="card">
+        <h2>Baixar</h2>
+        <p>Pacote da versão atual. O arquivo <code>.zip</code> serve para instalar sem compactação; o
+          <code>.crx</code> é o pacote assinado usado pelo Chrome para atualização automática.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.2.0.zip">Baixar .zip (v1.2.0)</a>
+          <a class="btn ghost" href="https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx">Baixar .crx</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Instalar (modo desenvolvedor)</h2>
+        <ol>
+          <li>Baixe e descompacte o <code>.zip</code> numa pasta fixa (ex.: <code>Documentos\neovia-whatsapp-extension</code>).</li>
+          <li>Abra <code>chrome://extensions</code> e ative o <strong>Modo do desenvolvedor</strong>.</li>
+          <li>Clique em <strong>Carregar sem compactação</strong> e selecione a pasta.</li>
+          <li>Fixe o ícone da NEOVIA na barra, abra <code>https://web.whatsapp.com</code> e recarregue a aba uma vez.</li>
+          <li>Clique no ícone, ligue a flag e informe o nome do colaborador.</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h2>Atualizar</h2>
+        <p><strong>Instalação sem compactação:</strong> quando sair versão nova, o ícone da NEOVIA ganha um
+          selo <strong>1</strong> e o popup mostra “Nova versão disponível”. Baixe o <code>.zip</code>, extraia
+          por cima da pasta (substituindo os arquivos) e clique em <strong>Recarregar</strong> no card da
+          extensão em <code>chrome://extensions</code>.</p>
+
+        <h3>Atualização automática (CRX + política do Chrome)</h3>
+        <p>O manifesto aponta <code>update_url</code> para
+          <a href="https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml">https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml</a>. Com a extensão instalada por política, o Chrome
+          baixa e aplica cada versão nova sozinho, sem intervenção:</p>
+        <pre>reg add "HKLM\Software\Policies\Google\Chrome\ExtensionInstallForcelist" /v 1 /t REG_SZ /d "npdhnhggnogjgabbfeffgjgieddjhgbb;https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml" /f</pre>
+        <p class="meta">ID da extensão: <code>npdhnhggnogjgabbfeffgjgieddjhgbb</code>. Requer privilégio de administrador; em máquina
+          sem admin, use a chave <code>HKCU\Software\Policies\Google\Chrome\ExtensionInstallForcelist</code>
+          (políticas de usuário do Chrome). Para remover a política depois, apague o valor <code>1</code>.</p>
+      </div>
+
+      <footer>
+        <span>NEOVIA · Engenharia</span>
+        <span><a href="https://bisnet0.github.io/neovia-whatsapp-extension/version.json">version.json</a> · <a href="https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml">updates.xml</a></span>
+      </footer>
+    </div>
+  </body>
+</html>
