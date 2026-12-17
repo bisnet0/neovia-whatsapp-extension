@@ -1,10 +1,10 @@
-# Ficha da Chrome Web Store — Neovia WA (v1.4.3)
+# Ficha da Chrome Web Store — Neovia WA (v2.0.0)
 
 Copie e cole os textos abaixo no Developer Dashboard da Chrome Web Store.
 
 ## Arquivo para upload
 
-`dist/neovia-whatsapp-extension-webstore-v1.4.3.zip`
+`dist/neovia-whatsapp-extension-webstore-v2.0.0.zip`
 
 Esse pacote é igual ao da extensão, mas **sem `update_url` e sem `key`** no manifesto (exigência da loja:
 a loja gerencia ID e atualizações; o aviso de atualização via GitHub Pages fica desligado automaticamente
@@ -36,26 +36,22 @@ Neovia WA é a extensão interna da NEOVIA Engenharia para o WhatsApp Web. Ela e
 cada colaborador ativa no popup da extensão.
 
 Flag "Nome em toda mensagem"
-• Toda mensagem começa com o nome do colaborador em negrito e uma quebra de linha, prontos para
-  digitar a mensagem. Exemplo:
+• Toda mensagem ENVIADA sai com o nome do colaborador em negrito e uma quebra de linha na frente
+  do texto. Exemplo:
   *João*
   oi tudo bem contigo
-• O campo de mensagem já vem preenchido assim ao abrir qualquer conversa — nova ou com histórico —
-  e de novo logo após cada envio.
+• O nome entra na hora do envio: o colaborador digita normalmente (Enter envia, Shift+Enter quebra
+  linha) e a extensão coloca o nome antes de a mensagem sair.
+• O campo de mensagem fica livre — nada é pré-inserido. Não cria rascunho, não trava o texto e não
+  interfere em mensagens que já começam com o nome.
 • O nome é pedido uma única vez, num modal com a identidade da NEOVIA, e fica salvo localmente no
   navegador. No popup dá para editar ou trocar de nome quando quiser.
-• Se o colaborador sair da conversa sem digitar nada, a assinatura é apagada antes da troca de
-  conversa: não fica rascunho. Ao clicar de volta no campo de mensagem, ela reaparece.
-• Não sobrescreve rascunhos: se já existe texto digitado, a extensão não mexe.
-• Flag opcional "Proteger o nome contra exclusão": impede apagar a assinatura do campo — Backspace/
-  Delete sobre o nome e seleções parciais são bloqueados; ao selecionar tudo e apagar, o texto
-  digitado é apagado e a assinatura volta em seguida. O texto depois da assinatura continua livre.
 
 Como usar
 1. Instale a extensão e fixe o ícone na barra do Chrome.
 2. Abra https://web.whatsapp.com e recarregue a aba uma vez após instalar.
 3. Clique no ícone, ligue a flag e informe seu nome.
-4. Pronto: abra qualquer conversa e o nome já estará no início da mensagem.
+4. Pronto: digite a mensagem e envie — ela sai com o seu nome na primeira linha.
 
 Privacidade
 • O nome e as preferências ficam apenas no navegador do usuário.
@@ -70,10 +66,10 @@ Política de privacidade: https://bisnet0.github.io/neovia-whatsapp-extension/pr
 - **Single purpose description (cole como está):**
 
 ```
-A Neovia WA preenche automaticamente o campo de mensagem do WhatsApp Web com o nome do colaborador
-em negrito seguido de uma quebra de linha, para que as mensagens enviadas pela conta da empresa
-comecem identificando quem está escrevendo. O colaborador informa o nome uma única vez e ele fica
-salvo localmente no navegador.
+A Neovia WA adiciona, no momento do envio, o nome do colaborador em negrito seguido de uma quebra
+de linha no início de cada mensagem enviada no WhatsApp Web, para que as mensagens da conta da
+empresa comecem identificando quem está escrevendo. O colaborador informa o nome uma única vez e ele
+fica salvo localmente no navegador.
 ```
 
 - **Permissões — justificativas:**
@@ -103,7 +99,7 @@ salvo localmente no navegador.
 
 ## Enviar para revisão
 
-1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v1.4.3.zip`.
+1. Confira no topo da página se o pacote é o `neovia-whatsapp-extension-webstore-v2.0.0.zip`.
 2. Clique em **Submit for review**.
 3. O status fica **Pending review**; a primeira revisão costuma levar de algumas horas a alguns dias
    (pode chegar a 1–2 semanas). Atualizações seguintes normalmente são mais rápidas.

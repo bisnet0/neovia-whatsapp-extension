@@ -18,7 +18,7 @@
       <div id="main">
         <header><span id="chat-title" title="João" dir="auto">João</span></header>
         <div id="msgs" class="copyable-area"></div>
-        <footer><div id="composer" contenteditable="true" data-lexical-editor="true"></div></footer>
+        <footer><div id="composer" contenteditable="true" data-lexical-editor="true"></div><button id="send-btn" type="button" aria-label="Enviar"><span data-icon="send">➤</span></button></footer>
       </div>
       <aside style="padding: 16px; font-size: 12px; color: #555">
         <strong>Harness de teste</strong><br />Simula a estrutura do WhatsApp Web.
@@ -29,6 +29,7 @@
     <script src="/src/shared.js"></script>
     <script>
       window.harness = {
+        sent: [],
         setChat(name, hasMessages) {
           const t = document.getElementById("chat-title");
           t.setAttribute("title", name);
@@ -39,6 +40,18 @@
             : "";
           const composer = document.getElementById("composer");
           composer.innerHTML = "";
+        },
+        type(text) {
+          const c = document.getElementById("composer");
+          c.textContent = text;
+          c.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        },
+        send() {
+          const c = document.getElementById("composer");
+          const text = c.innerText.trim();
+          if (!text) return;
+          this.sent.push(text);
+          c.innerHTML = "";
         },
         composerText() {
           return document.getElementById("composer").innerText;
@@ -153,6 +166,15 @@
           s.addRange(r);
         },
       };
+
+      // Simula o "envio" do WhatsApp: botão Enviar e Enter sem Shift.
+      document.getElementById("send-btn").addEventListener("click", () => harness.send());
+      document.getElementById("composer").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.defaultPrevented && !e.isComposing) {
+          e.preventDefault();
+          harness.send();
+        }
+      });
     </script>
     <script>
       // ?async=1 simula o Lexical do WhatsApp: o efeito do execCommand só aparece
@@ -228,23 +250,46 @@
         c.__lexicalEditor = {
           getEditorState() {
             return {
-              toJSON: () => ({
-                root: {
-                  children: [{ type: "paragraph", version: 1 }],
-                  direction: null,
-                  format: "",
-                  indent: 0,
-                  type: "root",
-                  version: 1,
-                },
-              }),
+              toJSON: () => {
+                const lines = c.innerText.replace(/\u200b/g, "").split("\n");
+                while (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+                const children = [];
+                lines.forEach((line, i) => {
+                  if (i > 0) children.push({ type: "linebreak", version: 1 });
+                  if (line) children.push({ type: "text", version: 1, detail: 0, format: 0, mode: "normal", style: "", text: line });
+                });
+                return {
+                  root: {
+                    children: [{ type: "paragraph", version: 1, children }],
+                    direction: null,
+                    format: "",
+                    indent: 0,
+                    type: "root",
+                    version: 1,
+                  },
+                };
+              },
             };
           },
           parseEditorState(json) {
             return { json };
           },
           setEditorState(st) {
+            // Reconcilia o "DOM" a partir do estado serializado (como o Lexical faria).
+            let out = "";
+            try {
+              const data = JSON.parse(st.json);
+              out = (data.root.children || [])
+                .map((ch) => {
+                  if (ch && Array.isArray(ch.children)) {
+                    return ch.children.map((n) => (n.type === "linebreak" ? "\n" : n.text || "")).join("");
+                  }
+                  return (ch && ch.text) || "";
+                })
+                .join("\n");
+            } catch (_) {}
             c.innerHTML = "";
+            if (out) c.textContent = out;
             c.dispatchEvent(new InputEvent("input", { bubbles: true }));
           },
         };

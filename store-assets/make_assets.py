@@ -61,34 +61,22 @@ def logo(height):
     return lg.resize((w, height), Image.LANCZOS)
 
 
-def chat_mock(width=470):
-    """Painel estilo WhatsApp: bolha enviada + compositor com a assinatura."""
+def chat_mock(width=560):
+    """Painel estilo WhatsApp: a mensagem já enviada com o nome em negrito."""
     pad = 18
-    H = 300
+    H = 190
     img = Image.new("RGBA", (width, H), CHAT_BG + (255,))
     d = ImageDraw.Draw(img)
-    f_name = font(17, bold=True)
-    f_msg = font(17)
+    f_name = font(19, bold=True)
+    f_msg = font(19)
     f_small = font(12)
 
-    # bolha enviada (verde, à direita)
-    bx1, by1, bx2, by2 = width - 290, 28, width - 20, 108
-    d.rounded_rectangle([bx1, by1, bx2, 124], radius=14, fill=GREEN_BUBBLE)
-    d.polygon([(bx2 - 2, 28), (bx2 + 10, 28), (bx2 - 2, 42)], fill=GREEN_BUBBLE)
-    d.text((bx1 + 16, by1 + 14), "Henrique Bisneto", font=f_name, fill=(17, 27, 33))
-    d.text((bx1 + 16, by1 + 42), "oi tudo bem contigo", font=f_msg, fill=(17, 27, 33))
-    d.text((bx2 - 44, by2 + 2), "10:42", font=f_small, fill=(102, 119, 129))
-
-    # barra do compositor
-    cy1, cy2 = H - 66, H - 18
-    d.rounded_rectangle([pad, cy1, width - pad, cy2], radius=18, fill=(255, 255, 255))
-    d.text((pad + 18, cy1 + 8), "*Henrique Bisneto*", font=f_msg, fill=(26, 28, 30))
-    d.text((pad + 18, cy1 + 28), "oi tudo bem contigo", font=f_msg, fill=MUTED)
-    # cursor piscando simulado na linha 2
-    d.line([(pad + 18 + 168, cy1 + 30), (pad + 18 + 168, cy1 + 48)], fill=PRIMARY, width=2)
-    # botão enviar
-    d.ellipse([width - pad - 40, cy1 + 8, width - pad - 8, cy1 + 40], fill=(0, 168, 132))
-    d.polygon([(width - pad - 28, cy1 + 18), (width - pad - 15, cy1 + 24), (width - pad - 28, cy1 + 30)], fill=(255, 255, 255))
+    bx1, by1, bx2 = width - 340, 34, width - 24
+    d.rounded_rectangle([bx1, by1, bx2, 138], radius=14, fill=GREEN_BUBBLE)
+    d.polygon([(bx2 - 2, by1), (bx2 + 10, by1), (bx2 - 2, by1 + 14)], fill=GREEN_BUBBLE)
+    d.text((bx1 + 18, by1 + 16), "Henrique Bisneto", font=f_name, fill=(17, 27, 33))
+    d.text((bx1 + 18, by1 + 46), "oi tudo bem contigo", font=f_msg, fill=(17, 27, 33))
+    d.text((bx2 - 48, 114), "10:42", font=f_small, fill=(102, 119, 129))
     return img
 
 
@@ -110,7 +98,7 @@ def screenshot_one():
         "Seu nome em toda mensagem, em negrito e com quebra de linha",
         "Funciona em qualquer conversa, nova ou com histórico",
         "O nome é digitado uma única vez e fica salvo",
-        "Saiu da conversa sem digitar? Nada vira rascunho",
+        "O campo fica livre: sem texto pré-inserido e sem rascunho",
     ]
     bf = font(21)
     for line in bullets:
@@ -134,7 +122,7 @@ def screenshot_two():
     img.alpha_composite(logo(44), (64, 56))
 
     d.text((64, 128), "Seu nome em toda mensagem", font=font(50, bold=True), fill=TEXT)
-    d.text((66, 200), "Ao abrir a conversa e depois de cada envio, o campo já vem assim:", font=font(22), fill=MUTED)
+    d.text((66, 200), "Você digita normalmente e envia. A mensagem sai assim:", font=font(22), fill=MUTED)
 
     # painel de chat simulado
     chat = chat_mock(560)
@@ -149,9 +137,10 @@ def screenshot_two():
     card = ImageOps_expand(card, 2, (226, 222, 217, 255))
     paste_with_shadow(img, card, (720, 250), radius=20)
 
-    d.text((64, 636), "O WhatsApp mostra:", font=font(19, bold=True), fill=TEXT)
-    d.text((64, 668), "*Henrique Bisneto* na primeira linha, o cursor já na linha de baixo.", font=font(19), fill=MUTED)
-    d.text((64, 698), "Ao enviar, o nome aparece em negrito. O nome é pedido uma única vez.", font=font(19), fill=MUTED)
+    d.text((64, 560), "O nome entra na hora do envio:", font=font(19, bold=True), fill=TEXT)
+    d.text((64, 592), "*Henrique Bisneto* em negrito + quebra de linha na frente do texto.", font=font(19), fill=MUTED)
+    d.text((64, 622), "O campo de mensagem fica livre: sem texto pré-inserido e sem rascunho.", font=font(19), fill=MUTED)
+    d.text((64, 652), "Enter envia, Shift+Enter quebra linha — a extensão só assina no envio.", font=font(19), fill=MUTED)
 
     img.convert("RGB").save(os.path.join(HERE, "screenshot-2-1280x800.png"), "PNG")
 

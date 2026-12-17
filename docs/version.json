@@ -1,8 +1,8 @@
 {
-  "version": "1.4.3",
-  "publishedAt": "2026-12-17T13:53:38Z",
-  "notes": "rascunho: limpa o compositor pelo estado do Lexical (__lexicalEditor) no clique fora e no focusout",
-  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v1.4.3.zip",
+  "version": "2.0.0",
+  "publishedAt": "2026-12-17T14:09:17Z",
+  "notes": "assinatura no envio (estado do Lexical): campo de mensagem livre, sem rascunho; remove flag de protecao",
+  "zip": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension-v2.0.0.zip",
   "crx": "https://bisnet0.github.io/neovia-whatsapp-extension/neovia-whatsapp-extension.crx",
   "page": "https://bisnet0.github.io/neovia-whatsapp-extension/",
   "updates": "https://bisnet0.github.io/neovia-whatsapp-extension/updates.xml",
